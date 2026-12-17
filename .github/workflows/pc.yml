@@ -79,7 +79,7 @@ jobs:
           # 自带的 HarkMCP 是真实文件夹 resources\HarkMCP（安装包和便携 zip 都要有），密钥 / 日志不进包
           for f in hark_mcp.py requirements.txt start.bat; do test -f "dist/win-unpacked/resources/HarkMCP/$f" || { echo "缺少 resources/HarkMCP/$f"; exit 1; }; done
           test ! -e dist/win-unpacked/resources/HarkMCP/config.json
-          unzip -l "dist/HarkTabs-$VER-portable.zip" | tr '\\' '/' | grep -q 'resources/HarkMCP/hark_mcp.py' || { echo "便携 zip 缺少 resources/HarkMCP/hark_mcp.py"; exit 1; }
+          python -c "import sys, zipfile; names = {n.replace('\\\\', '/') for n in zipfile.ZipFile(sys.argv[1]).namelist()}; sys.exit(0 if any(n.endswith('resources/HarkMCP/hark_mcp.py') for n in names) else 1)" "dist/HarkTabs-$VER-portable.zip" || { echo "便携 zip 缺少 resources/HarkMCP/hark_mcp.py"; exit 1; }
           for f in /registration-core.js /registration-mail.js /registration-webmail.js /registration-browser.js /registration-ipc.js /registration.html /node_modules/imapflow/dist/cjs/imap-flow.js /node_modules/mailparser/dist/cjs/simple-parser.js; do
             grep -qxF "$f" <(tr -d '\r' < asar.txt | tr '\\' '/') || { echo "缺少注册运行时 $f"; exit 1; }
           done
