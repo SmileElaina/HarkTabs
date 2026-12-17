@@ -1,0 +1,401 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-size:14px; background:var(--bg); color:var(--txt); display:flex; height:100vh; overflow:hidden; user-select:none; }
+  aside { width:190px; flex:none; padding:30px 12px; border-right:1px solid var(--line); }
+  aside h1 { font-size:22px; font-weight:650; padding:0 12px 18px; }
+  .tab { padding:9px 12px; border-radius:9px; cursor:pointer; color:var(--txt2); margin-bottom:2px; }
+  .tab:hover { background:var(--hover); }
+  .tab.on { background:var(--active); color:var(--txt); font-weight:600; }
+  main { flex:1; overflow-y:auto; padding:32px 40px 60px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  section { display:none; max-width:820px; }
+  section.on { display:block; }
+  h2 { font-size:18px; font-weight:650; margin-bottom:4px; }
+  .lead { color:var(--sub); font-size:12.5px; margin-bottom:20px; }
+  h3 { font-size:13px; color:var(--sub); font-weight:600; margin:24px 0 10px; letter-spacing:.03em; }
+  .group { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .row { display:flex; align-items:center; gap:16px; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .row .t { flex:1; min-width:0; }
+  .row .t b { font-weight:600; display:block; }
+  .row .t small { color:var(--sub); font-size:12px; display:block; margin-top:3px; line-height:1.5; }
+  button { background:var(--btn); color:var(--txt); border:1px solid var(--btnline); border-radius:9px; padding:7px 14px; font:inherit; cursor:pointer; white-space:nowrap; }
+  button:hover { background:var(--btnh); }
+  button.pri { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .sw { width:40px; height:22px; border-radius:11px; background:var(--track); position:relative; cursor:pointer; flex:none; border:1px solid var(--btnline); }
+  .sw::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--sub); transition:left .12s; }
+  .sw.on { background:var(--acc); border-color:var(--acc); } .sw.on::after { left:20px; background:#fff; }
+  /* 配色卡片 */
+  .themes { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+  .th { border:2px solid transparent; border-radius:14px; padding:6px; cursor:pointer; background:var(--card); outline:1px solid var(--line); }
+  .th:hover { outline-color:var(--dash); }
+  .th.on { border-color:var(--acc); outline-color:transparent; }
+  .pv { height:78px; border-radius:9px; display:flex; overflow:hidden; }
+  .pair { display:flex; gap:4px; } .pair > span { flex:1; display:block; min-width:0; } .pair .pv { height:70px; }
+  .pair .pv.cur { outline:2px solid var(--acc); outline-offset:-2px; }
+  .pv .s { width:30%; padding:8px 6px; display:grid; align-content:start; gap:5px; }
+  .pv .s i { display:block; height:6px; border-radius:3px; }
+  .pv .m { flex:1; padding:9px 8px; display:grid; align-content:start; gap:6px; }
+  .pv .m i { display:block; height:7px; border-radius:4px; }
+  .th .n { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 4px 2px; font-size:13px; white-space:nowrap; }
+  .th .n span { font-size:11px; color:var(--sub); flex:none; }
+  .protitle { margin:18px 2px 10px; font-size:14px; font-weight:700; color:#e6b85c; display:flex; align-items:baseline; gap:10px; }
+  .protitle small { font-size:12px; font-weight:400; color:var(--txt2); padding:2px 9px; border-radius:999px; background:color-mix(in srgb, var(--bg-solid, var(--bg)) 78%, transparent); }
+  .th.pro { outline:1px solid rgba(230,184,92,.75); box-shadow:0 0 14px rgba(230,184,92,.18); }
+  .th.pro:hover { outline-color:#e6b85c; }
+  .th.pro.on { border-color:#e6b85c; }
+  .th.pro .n span { color:#e6b85c; }
+  .seg { display:inline-flex; background:var(--inset); border:1px solid var(--line); border-radius:10px; padding:3px; gap:2px; }
+  .seg div { padding:6px 12px; border-radius:7px; cursor:pointer; color:var(--sub); font-size:13px; }
+  .seg div.on { background:var(--card); color:var(--txt); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.15); }
+  /* 字体 */
+  .fonts { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+  .ft { border:2px solid transparent; outline:1px solid var(--line); background:var(--card); border-radius:14px; padding:14px 16px; cursor:pointer; }
+  .ft:hover { outline-color:var(--dash); }
+  .ft.on { border-color:var(--acc); outline-color:transparent; }
+  .ft .big { font-size:22px; margin-bottom:4px; }
+  .ft .smp { font-size:13px; color:var(--txt2); margin-bottom:8px; }
+  .ft small { color:var(--sub); font-size:11.5px; }
+  /* 滑块 */
+  .sl { display:flex; align-items:center; gap:12px; width:300px; }
+  input[type=range] { flex:1; accent-color:var(--acc); }
+  .val { width:46px; text-align:right; font-variant-numeric:tabular-nums; color:var(--txt2); }
+  input[type=password] { width:260px; font:inherit; background:var(--inset); color:var(--txt); border:1px solid var(--btnline); border-radius:8px; padding:6px 9px; outline:none; }
+  .msg { color:var(--sub); font-size:12px; margin-top:6px; white-space:pre-wrap; }
+  .msg.bad { color:var(--badtxt); } .msg.good { color:var(--oktxt); }
+  input[type=number] { width:70px; font:inherit; background:var(--inset); color:var(--txt); border:1px solid var(--btnline); border-radius:8px; padding:5px 8px; outline:none; }
+  .out { margin-top:12px; color:var(--sub); font-size:12.5px; line-height:1.7; white-space:pre-wrap; }
+  kbd { font-family:Consolas,monospace; font-size:12px; background:var(--inset); border:1px solid var(--line); border-radius:5px; padding:1px 6px; }
+  .stg-top .big { font-size:20px; font-weight:650; margin-left:8px; }
+  .size { color:var(--txt2); font-variant-numeric:tabular-nums; min-width:70px; text-align:right; }
+  .size.zero { color:var(--sub); }
+  .stg-bar { display:flex; align-items:center; gap:12px; margin-top:12px; }
+  .stg-bar span { color:var(--sub); font-size:12px; }
+  .kind { display:inline-block; font-size:11px; font-weight:500; color:var(--sub); border:1px solid var(--line); border-radius:6px; padding:0 6px; margin-right:6px; }
+  .path { font-family:Consolas,monospace; font-size:12px; color:var(--sub); user-select:text; word-break:break-all; }
+  button.danger { color:var(--badtxt); border-color:color-mix(in srgb, var(--badtxt) 45%, var(--btnline)); }
+  button:disabled { opacity:.55; cursor:default; }
+  .keys { display:grid; grid-template-columns:auto 1fr; gap:10px 18px; align-items:center; padding:16px 18px; }
+</style></head>
+<body>
+  <aside>
+    <h1>设置</h1>
+    <div class="tab on" data-s="look">外观</div>
+    <div class="tab" data-s="perf">性能</div>
+    <div class="tab" data-s="hark">Hark 页面</div>
+    <div class="tab" data-s="links">链接与下载</div>
+    <div class="tab" data-s="notify">通知</div>
+    <div class="tab" data-s="backup">备份</div>
+    <div class="tab" data-s="maint">存储与清理</div>
+    <div class="tab" data-s="about">关于与快捷键</div>
+  </aside>
+  <main>
+    <section id="look" class="on">
+      <h2>外观</h2><div class="lead">看腻了就换一套。深色配色和 Hark 自己的深色页面最搭。</div>
+      <h3>配色</h3>
+      <div class="group" style="margin-bottom:14px">
+        <div class="row"><div class="t"><b>昼 / 夜</b><small>每个风格都有浅色的「昼」和深色的「夜」两版。选「跟随系统」就随电脑的深浅模式自动换</small></div>
+          <div class="seg" id="mode"><div data-v="day">昼</div><div data-v="night">夜</div><div data-v="system">跟随系统</div></div></div>
+      </div>
+      <div class="themes" id="themes"></div>
+      <div class="protitle">★ 高级主题<small>动态壁纸，比 ✦ 特效主题更精致</small></div>
+      <div class="themes" id="themesPro"></div>
+      <div class="group" style="margin-top:14px">
+        <div class="row"><div class="t"><b>每天自动换一套</b><small>每天零点（东京时间）换一次，永远有新鲜感。喜欢亮色就选「只换浅色」</small></div>
+          <div class="seg" id="rotate"><div data-v="off">关闭</div><div data-v="dark">只换深色</div><div data-v="light">只换浅色</div><div data-v="all">全部</div></div></div>
+      </div>
+      <h3>主题特效</h3>
+      <div class="group">
+        <div class="row"><div class="t"><b>壁纸 / 背景</b><small>只对带 ✦ 的风格生效：星尘的银河、魔女手账的手绘地图、液态玻璃的彩色晕染、极光的雪山光帘、樱吹雪的樱枝和灯笼、霓虹的网格。关掉就是纯配色</small></div><span class="sw" data-k="fxWall"></span></div>
+        <div class="row"><div class="t"><b>动效</b><small>极光选中账号的光帘光环流动、樱吹雪选中账号的樱花转动（只动选中的那一个）。和下面的「精简动效」无关</small></div><span class="sw" data-k="fxMotion"></span></div>
+        <div class="row"><div class="t"><b>动态壁纸</b><small>★ 流星雨的夜空会动：星星闪、流星从天上划过、湖里有倒影，隔一阵来一波流星雨，鼠标在天空上快速划过也会拖出一颗。窗口最小化或页面看不见时自动暂停；关掉就是静态星空。比其它特效多用一点显卡</small></div><span class="sw" data-k="fxLive"></span></div>
+        <div class="row"><div class="t"><b>彩字</b><small>标题、选中账号名和 Hark 对话（你发的和 Agent 回的）用渐变彩字 / 霓虹发光字</small></div><span class="sw" data-k="fxText"></span></div>
+      </div>
+      <h3>字体</h3>
+      <div class="fonts" id="fonts"></div>
+      <h3>大小</h3>
+      <div class="group">
+        <div class="row"><div class="t"><b>界面字号</b><small>侧边栏、总览、设置这些本程序的页面（快捷键 Ctrl+加号 / Ctrl+减号）</small></div>
+          <div class="sl"><input type="range" id="uiScale" min="0.8" max="1.5" step="0.05"><span class="val" id="uiScale-v"></span></div></div>
+        <div class="row"><div class="t"><b>Hark 页面缩放</b><small>Hark 聊天页面里的字和界面大小</small></div>
+          <div class="sl"><input type="range" id="harkZoom" min="0.7" max="1.5" step="0.05"><span class="val" id="harkZoom-v"></span></div></div>
+      </div>
+      <h3>窗口</h3>
+      <div class="group">
+        <div class="row"><div class="t"><b>使用系统自带标题栏</b><small>默认标题栏会跟着配色变色；如果拖不动窗口，就打开这个。重启后生效</small></div>
+          <span class="sw" data-k="nativeTitleBar"></span><button id="restart">立即重启</button></div>
+      </div>
+    </section>
+
+    <section id="perf">
+      <h2>性能</h2><div class="lead">觉得卡就从上往下试。</div>
+      <div class="group">
+        <div class="row"><div class="t"><b>各页面占用</b><small>觉得卡时打开看看：每个账号页面、内部页面和主进程正在用多少 CPU 和内存，最占的排在最上面（每 2 秒刷新）</small></div><button id="perf-btn">查看</button></div>
+        <div id="perf-out" style="display:none;padding:10px 18px 14px;border-bottom:1px solid var(--line);font-size:12.5px"></div>
+        <div class="row"><div class="t"><b>精简动效</b><small>关掉 Hark 页面的动画、阴影和毛玻璃；滚动更跟手需要重启</small></div><span class="sw" data-k="liteMode"></span></div>
+        <div class="row"><div class="t"><b>本地 Agent 对话衬底</b><small>✦ 特效风格铺壁纸时，对话区怎么衬字。实底最清楚也最省；磨砂会实时模糊背景，最费；两侧渐隐只在对话列后面压暗、两边壁纸照常露出来</small></div>
+          <div class="seg" id="agentbg"><div data-v="solid">实底</div><div data-v="frost">半透明磨砂</div><div data-v="fade">两侧渐隐</div></div></div>
+        <div class="row"><div class="t"><b>右键菜单预热</b><small>常备一个隐藏的菜单窗口，右键菜单立刻弹出；多占约几十 MB 内存</small></div><span class="sw" data-k="menuPrewarm"></span></div>
+        <div class="row"><div class="t"><b>Hark 页面跟随主题</b><small>Hark 对话页换成当前配色和字体；选了 ✦ 特效风格时也铺壁纸、Agent 回复彩字（受「主题特效」里的开关控制）。只改 Hark 自己的颜色变量，卡片和层次都保留，没有额外动画</small></div><span class="sw" data-k="simpleSkin"></span></div>
+        <div class="row"><div class="t"><b>同时保留的页面数</b><small>普通账号，包括当前页面（常驻账号不算在内）。超过的会自动休眠，越少越省内存。最多 12 个；超过 6 个时每个页面约占 150–300MB 内存，电脑可能变卡</small></div><input type="number" id="maxAlive" min="1" max="12"></div>
+        <div class="row"><div class="t"><b>闲置多久后休眠</b><small>后台账号多少分钟没看就休眠</small></div><input type="number" id="discardAfterMin" min="3" max="240"><span style="color:var(--sub)">分钟</span></div>
+        <div class="row"><div class="t"><b>常驻账号闲置多久后休眠</b><small>右键账号 →「设为常驻」。常驻账号启动就打开、不占上面的名额；0 表示从不休眠（更费内存）</small></div><input type="number" id="pinnedIdleMin" min="0" max="1440"><span style="color:var(--sub)">分钟</span></div>
+      </div>
+    </section>
+
+    <section id="hark">
+      <h2>Hark 页面</h2><div class="lead">让 Hark 聊天页面也换成你选的字体。</div>
+      <div class="group">
+        <div class="row"><div class="t"><b>Hark 页面也用所选字体</b><small id="hark-font-tip"></small></div><span class="sw" data-k="fontInHark"></span></div>
+        <div class="row"><div class="t"><b>安装霞鹜文楷到电脑</b><small>弹出的窗口里点「安装」，装好后重启 HarkTabs</small></div><button id="install">安装字体…</button></div>
+      </div>
+    </section>
+
+    <section id="links">
+      <h2>链接与下载</h2><div class="lead">别的网站在你常用的浏览器里打开；在程序里下载的文件放进「下载」文件夹。</div>
+      <div class="group">
+        <div class="row"><div class="t"><b>外部链接用系统浏览器打开</b><small>Hark 页面里离开 hark.com 的链接、GitHub 页面里离开 github.com 的链接、ChatGPT 页面里离开 chatgpt.com 的链接，以及网页弹出的新窗口，都交给系统默认浏览器。<br>
+          登录用的页面和弹窗仍在程序里打开，登录状态留在对应账号里：accounts.google.com、appleid.apple.com、login.microsoftonline.com / login.live.com、auth.openai.com、github.com/login，以及看起来像登录的地址（带 client_id / redirect_uri，或路径是 /login、/oauth、/authorize、/sso 等）。<br>
+          关掉后和以前一样，在程序里的小窗口打开</small></div><span class="sw" data-k="externalLinks"></span></div>
+        <div class="row"><div class="t"><b>下载位置</b><small id="dl-dir"></small><small>程序里下载的文件直接存到这里（重名自动加编号），侧边栏底部显示进度，下完弹通知。下载的 HarkTabs 安装包点开时会先提示退出 HarkTabs 再安装</small></div><button id="open-dl">打开下载文件夹</button></div>
+      </div>
+      <h3>ChatGPT</h3>
+      <div class="group">
+        <div class="row"><div class="t"><b>在侧边栏显示 ChatGPT</b><small>只有一个页面（Ctrl+J），登录一次后一直保留。没有额度、任务状态和通知。Google 登录页会改用 Firefox 的浏览器标识（Cloudflare 人机验证始终用同一个 Chrome 标识）；还是被拦的话，右键侧边栏的 ChatGPT →「粘贴登录 Cookie…」</small></div><span class="sw" data-k="showChatGPT"></span></div>
+        <div class="row"><div class="t"><b>ChatGPT 安全模式</b><small>不切换浏览器标识、不改请求头（Google 登录页也不再伪装成 Firefox）。Cloudflare 人机验证一直转圈、反复验证或页面崩溃时打开试试；右键侧边栏的 ChatGPT 也能开关</small></div><span class="sw" data-k="chatgptSafeMode"></span></div>
+        <div class="row"><div class="t"><b>ChatGPT 美化（跟随 HarkTabs 主题）</b><small>把 ChatGPT 的背景、侧边栏、用户气泡、发送按钮、链接换成当前配色（包括每日轮换），正文换成所选字体（代码仍是等宽）。ChatGPT 自己的动画和思考 / 生成提示不动。建议把 ChatGPT 的外观设成「系统」，深浅色才对得上。安全模式下不生效；右键侧边栏的 ChatGPT 也能开关</small></div><span class="sw" data-k="chatSkin"></span></div>
+      </div>
+      <h3>ChatGPT 加速</h3>
+      <div class="group">
+        <div class="row"><div class="t"><b>长对话优化</b><small>很长的对话里，滚出屏幕的旧消息先不排版、不绘制，滚动和切换对话更顺。最后 4 条和正在生成的回答不受影响，ChatGPT 自己的思考 / 生成动画都保留。立即生效</small></div><span class="sw" data-k="chatLongConv"></span></div>
+        <div class="row"><div class="t"><b>拦截统计脚本</b><small>只拦纯统计和报错上报（Datadog、Sentry、Google Analytics / Tag Manager、Segment、Mixpanel、Intercom），少跑一些后台脚本。登录、Cloudflare 验证、chatgpt.com / openai.com 的接口和功能开关都不拦。立即生效；安全模式下不拦</small></div><span class="sw" data-k="chatBlockTelemetry"></span></div>
+        <div class="row"><div class="t"><b>自动休眠</b><small>ChatGPT 现在：<span id="chat-sleep">-</span>。默认永不休眠：一直留在内存里、不占「同时保持」名额，切回来不用重新加载。右键侧边栏的 ChatGPT（或 GitHub，每个账号单独设置）→「休眠」→「自动休眠」可以改成 5 分钟～3 小时或跟随全局</small></div></div>
+      </div>
+    </section>
+
+    <section id="notify">
+      <h2>通知</h2><div class="lead">任务做完、需要你输入或异常时，在屏幕右下角提醒你；休眠中的账号也会提醒。</div>
+      <div class="group">
+        <div class="row"><div class="t"><b>任务通知</b><small>正在看的那个账号不会弹通知。点通知会切到那个账号并打开对应会话</small></div><span class="sw" data-k="notifyTasks"></span></div>
+        <div class="row"><div class="t"><b>通知声音</b><small>关掉后通知静音弹出</small></div><span class="sw" data-k="notifySound"></span></div>
+        <div class="row"><div class="t"><b>测试通知</b><small id="notify-tip"></small><div class="msg" id="notify-out"></div></div>
+          <button id="shortcut" style="display:none">创建开始菜单快捷方式</button><button id="test-notify">测试通知</button></div>
+      </div>
+    </section>
+
+    <section id="backup">
+      <h2>备份</h2><div class="lead">和安卓版用同一种备份文件，电脑和手机之间可以互相导入。</div>
+      <div class="group">
+        <div class="row"><div class="t"><b>导出配置</b><small>账号列表（名字、头像、不可用标记、常驻）、GitHub 账号的名字和顺序、额度记录和设置。不包含登录状态、Cookie 和 GitHub 令牌</small></div><button id="export">导出…</button></div>
+        <div class="row"><div class="t"><b>导入配置</b><small>可以选「合并」或「替换」。登录状态不会被导出，换设备后每个账号需要在页面里各自登录一次</small></div><button id="import">导入…</button></div>
+      </div>
+      <div class="out" id="backup-out"></div>
+    </section>
+
+    <section id="maint">
+      <h2>存储与清理</h2><div class="lead">HarkTabs 的数据存在系统盘的用户文件夹里（不在安装盘），用久了缓存会越来越多。这里能看占用、清垃圾，清垃圾不会登出账号、不会删设置。</div>
+      <div class="group">
+        <div class="row stg-top"><div class="t"><b>数据文件夹 <span class="big" id="stg-total">统计中…</span></b><small id="stg-dir"></small></div>
+          <button id="stg-open">打开数据文件夹</button><button id="stg-rescan">重新统计</button></div>
+      </div>
+      <h3>可以清理的垃圾</h3>
+      <div class="group" id="stg-cats"><div class="row"><div class="t"><small>正在统计占用，不影响你继续用…</small></div></div></div>
+      <div class="stg-bar"><button class="pri" id="stg-all">一键清理垃圾</button><span id="stg-all-tip">清理上面所有项目。执行前会列出要删多少，再确认一次</span></div>
+      <div class="msg" id="stg-out"></div>
+      <h3>每个账号的登录数据</h3>
+      <div class="group" id="stg-accts"><div class="row"><div class="t"><small>统计中…</small></div></div></div>
+      <div class="msg" id="stg-acct-out"></div>
+      <h3>不清理的数据</h3>
+      <div class="group">
+        <div class="row"><div class="t"><b>设置、记录和最近的日志</b><small>config.json、额度记录、头像、手机配对、HarkMCP 密钥等。清垃圾时永远不动</small></div><span class="size" id="stg-other">-</span></div>
+      </div>
+      <h3>数据保存在哪</h3>
+      <div class="group" id="stg-where"></div>
+      <h3>日志与旧版本</h3>
+      <div class="group">
+        <div class="row"><div class="t"><b>运行日志</b><small>只记录运行情况和报错，不记录密码、Cookie 或聊天内容</small></div><button id="logs">打开日志文件夹</button></div>
+        <div class="row"><div class="t"><b>清理旧版本残留并同步</b><small>删除旧版本文件、旧数据目录、已删除账号的数据和网页缓存，并整理配置。登录、名字、头像、额度记录都保留</small></div><button id="clean">清理</button></div>
+      </div>
+      <div class="out" id="clean-out"></div>
+      <h3>彻底删除</h3>
+      <div class="group">
+        <div class="row" id="stg-wipe-row"><div class="t"><b>彻底删除所有数据</b><small>删除所有账号的登录、设置和记录，删完自动退出（不能恢复）。不会删除程序本身，也不会碰其它程序的数据</small></div><button class="danger" id="stg-wipe">彻底删除…</button></div>
+        <div class="row" id="stg-uninst-row"><div class="t"><b>卸载时一起删除</b><small>安装版：在 Windows「设置 → 应用」卸载 HarkTabs 时，会问「是否同时删除 HarkTabs 的所有数据」，默认是「否」，选「是」才会删</small></div></div>
+      </div>
+    </section>
+
+    <section id="about">
+      <h2>关于与快捷键</h2><div class="lead" id="ver"></div>
+      <div class="group"><div class="keys">
+        <kbd>Ctrl + 1~9</kbd><span>切换到第几个账号</span>
+        <kbd>Ctrl + 0</kbd><span>账号总览</span>
+        <kbd>Ctrl + Shift + M</kbd><span>MCP 服务</span>
+        <kbd>Ctrl + G</kbd><span>GitHub（已在 GitHub 时再按：换下一个 GitHub 账号）</span>
+        <kbd>Ctrl + J</kbd><span>ChatGPT</span>
+        <kbd>Ctrl + ,</kbd><span>设置</span>
+        <kbd>Ctrl + Tab</kbd><span>下一个页面（加 Shift 是上一个）</span>
+        <kbd>Ctrl + B</kbd><span>收起 / 展开侧边栏</span>
+        <kbd>F1</kbd><span>当前网页后退（Hark 账号、ChatGPT、GitHub、邮箱）</span>
+        <kbd>F2</kbd><span>当前网页前进</span>
+        <kbd>F5</kbd><span>刷新当前网页</span>
+        <kbd>Ctrl + F5</kbd><span>强制刷新（不用缓存）</span>
+        <kbd>Ctrl + 加号 / 减号</kbd><span>界面字号</span>
+      </div></div>
+    </section>
+  </main>
+<script>
+  window.onerror = (m, s, l) => api.send('log', `settings: ${m} @${l}`);
+  const $ = id => document.getElementById(id);
+  const set = (key, value) => api.send('set', { key, value });
+  let S = null, built = false;
+
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    document.querySelectorAll('.tab,section').forEach(x => x.classList.remove('on'));
+    t.classList.add('on'); $(t.dataset.s).classList.add('on');
+  });
+  document.querySelectorAll('.sw').forEach(sw => sw.onclick = () => set(sw.dataset.k, !sw.classList.contains('on')));
+  $('rotate').onclick = e => { const v = e.target.dataset.v; if (v) set('themeRotate', v); };
+  $('agentbg').onclick = e => { const v = e.target.dataset.v; if (v) set('agentBg', v); };
+  for (const k of ['uiScale', 'harkZoom']) {
+    $(k).oninput = () => $(k + '-v').textContent = Math.round($(k).value * 100) + '%';
+    $(k).onchange = () => set(k, +$(k).value);
+  }
+  for (const k of ['maxAlive', 'discardAfterMin', 'pinnedIdleMin']) $(k).onchange = () => set(k, +$(k).value);
+  $('restart').onclick = () => api.invoke('restart');
+  $('install').onclick = () => api.send('install-font');
+  $('logs').onclick = () => api.send('open-logs');
+  $('open-dl').onclick = () => api.send('open-downloads');
+  const say = (id, r) => { $(id).textContent = r?.msg || ''; $(id).className = 'msg' + (r?.msg ? (r.ok ? ' good' : ' bad') : ''); };
+  $('test-notify').onclick = async () => say('notify-out', await api.invoke('test-notify'));
+  $('shortcut').onclick = async () => say('notify-out', await api.invoke('notify-shortcut'));
+  const backup = async ch => { const r = await api.invoke(ch); if (r?.msg) { $('backup-out').textContent = r.msg; $('backup-out').style.color = r.ok ? '' : 'var(--badtxt)'; } };
+  $('export').onclick = () => backup('export-config');
+  $('import').onclick = () => backup('import-config');
+  // ---------- 存储与清理 ----------
+  const escH = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  let stg = null, scanning = false;
+  const sayStg = (id, r) => { if (!r || r.canceled) return; $(id).textContent = r.msg || ''; $(id).className = 'msg' + (r.msg ? (r.ok ? ' good' : ' bad') : ''); };
+  async function scanStorage() {
+    if (scanning) return; scanning = true;
+    $('stg-total').textContent = '统计中…'; $('stg-rescan').disabled = true;
+    try { stg = await api.invoke('storage', { action: 'scan' }); renderStorage(); }
+    catch (e) { $('stg-total').textContent = '统计失败'; }
+    finally { scanning = false; $('stg-rescan').disabled = false; }
+  }
+  function renderStorage() {
+    if (!stg?.ok) return;
+    $('stg-total').textContent = stg.totalText; $('stg-dir').innerHTML = `<span class="path">${escH(stg.dir)}</span>`;
+    $('stg-cats').innerHTML = stg.cats.map(c => `<div class="row"><div class="t"><b>${escH(c.name)}</b><small>${escH(c.desc)}${c.count ? ` · ${c.count} 项` : ''}</small></div>
+      <span class="size${c.bytes ? '' : ' zero'}">${c.bytes ? escH(c.size) : '无'}</span><button data-k="${c.key}"${c.bytes ? '' : ' disabled'}>清理</button></div>`).join('');
+    const any = stg.cats.some(c => c.bytes);
+    $('stg-all').disabled = !any; $('stg-all').textContent = any ? `一键清理垃圾 · 约 ${stg.junk}` : '没有可清理的垃圾';
+    $('stg-accts').innerHTML = stg.accounts.length ? stg.accounts.map(a => `<div class="row"><div class="t"><b><span class="kind">${escH(a.kind)}</span>${escH(a.name)}</b>
+      <small>登录数据 ${escH(a.login)} · 缓存 ${escH(a.cache)}</small></div><button data-a="${escH(a.id)}"${a.cacheBytes ? '' : ' disabled'}>清除缓存（保持登录）</button></div>`).join('')
+      : '<div class="row"><div class="t"><small>还没有账号数据</small></div></div>';
+    $('stg-other').textContent = stg.other;
+    $('stg-where').innerHTML = stg.where.map(w => `<div class="row"><div class="t"><b>${escH(w.name)}</b><small class="path">${escH(w.path)}</small></div></div>`).join('');
+    const wipe = stg.portable || !stg.packaged;
+    $('stg-wipe-row').style.display = wipe ? '' : 'none';
+    $('stg-uninst-row').style.display = stg.packaged && !stg.portable ? '' : 'none';
+  }
+  async function cleanStorage(keys, btn) {
+    const old = btn.textContent; btn.disabled = true; btn.textContent = '清理中…';
+    try { sayStg('stg-out', await api.invoke('storage', { action: 'clean', keys })); }
+    finally { btn.textContent = old; btn.disabled = false; scanStorage(); }
+  }
+  // 性能 → 各页面占用
+  let perfTimer = null;
+  const perfEsc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function perfLoad() {
+    if (document.hidden) return;
+    let r; try { r = await api.invoke('perf'); } catch (e) { $('perf-out').textContent = '读不到：' + (e && e.message || e); return; }
+    if (!r) return;
+    $('perf-out').innerHTML = `<div style="color:var(--sub);margin-bottom:6px">合计 CPU ${r.total.cpu}% · 内存 ${r.total.memMB} MB（CPU 是占一个核的百分比，多核可以超过 100%）</div>` +
+      '<table style="width:100%;border-collapse:collapse">' + r.rows.slice(0, 20).map(x =>
+        `<tr><td style="padding:3px 0">${perfEsc(x.label)}</td><td style="text-align:right;width:70px">${x.cpu}%</td><td style="text-align:right;width:80px;color:var(--sub)">${x.memMB} MB</td></tr>`).join('') + '</table>';
+  }
+  $('perf-btn').onclick = () => {
+    const on = $('perf-out').style.display === 'none';
+    $('perf-out').style.display = on ? '' : 'none'; $('perf-btn').textContent = on ? '收起' : '查看';
+    clearInterval(perfTimer); perfTimer = null;
+    if (on) { perfLoad(); perfTimer = setInterval(perfLoad, 2000); }
+  };
+  $('stg-open').onclick = async () => { const r = await api.invoke('storage', { action: 'open' }); if (!r?.ok) sayStg('stg-out', { ok: false, msg: '打不开文件夹：' + (r?.msg || '') }); };
+  $('stg-rescan').onclick = scanStorage;
+  $('stg-all').onclick = () => cleanStorage(stg.cats.filter(c => c.bytes).map(c => c.key), $('stg-all'));
+  $('stg-cats').onclick = e => { const b = e.target.closest('button[data-k]'); if (b) cleanStorage([b.dataset.k], b); };
+  $('stg-accts').onclick = async e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    b.disabled = true; b.textContent = '清除中…';
+    try { sayStg('stg-acct-out', await api.invoke('storage', { action: 'account-cache', id: b.dataset.a })); } finally { scanStorage(); }
+  };
+  $('stg-wipe').onclick = async () => sayStg('stg-out', await api.invoke('storage', { action: 'wipe-all' }));
+  document.querySelector('.tab[data-s="maint"]').addEventListener('click', scanStorage);
+
+  $('clean').onclick = async () => {
+    if (!confirm('清理旧版本残留？登录状态、名字、头像、额度记录都会保留。')) return;
+    $('clean').textContent = '清理中…';
+    const r = await api.invoke('cleanup');
+    $('clean').textContent = '清理';
+    $('clean-out').textContent = '清理完成：\n' + (r.items.join('\n') || '没有需要清理的内容') + (r.freedMB ? `\n释放约 ${r.freedMB} MB` : '');
+    scanStorage();
+  };
+
+  function preview(p) {
+    return `<div class="pv" style="background:${p.bg}"><div class="s" style="background:${p.side}">
+      <i style="background:${p.acc};width:70%"></i><i style="background:${p.line}"></i><i style="background:${p.line};width:80%"></i></div>
+      <div class="m"><i style="background:${p.txt};opacity:.85;width:60%"></i><i style="background:${p.card};height:26px;border:1px solid ${p.line}"></i>
+      <i style="background:${p.acc};width:40%"></i></div></div>`;
+  }
+  function build(st) {
+    // 一张卡片 = 一个风格，左昼右夜；点哪一半就用哪一版
+    const card = ([k, s]) =>
+      `<div class="th${s.tier === 'premium' ? ' pro' : ''}" data-day="${s.day}" data-night="${s.night}"><div class="pair">
+        ${s.only ? `<span data-t="${s.night}" title="只有夜版">${preview(st.themes[s.night])}</span>`
+          : `<span data-t="${s.day}" title="昼">${preview(st.themes[s.day])}</span><span data-t="${s.night}" title="夜">${preview(st.themes[s.night])}</span>`}</div>
+        <div class="n">${s.name}<span>${s.tier === 'premium' ? '动态' + (s.only ? ' · 夜版' : '') : s.only ? '只有夜版' : '昼 · 夜'}</span></div></div>`;
+    const all = Object.entries(st.styles), pro = all.filter(([, s]) => s.tier === 'premium');
+    $('themes').innerHTML = all.filter(([, s]) => s.tier !== 'premium').map(card).join('');
+    $('themesPro').innerHTML = pro.map(card).join('');
+    $('themesPro').style.display = document.querySelector('.protitle').style.display = pro.length ? '' : 'none';
+    $('themes').onclick = $('themesPro').onclick = e => { const t = e.target.closest('.th'); if (!t) return;
+      const h = e.target.closest('[data-t]'); set('theme', h ? h.dataset.t : (S.themeNow && st.themes[S.themeNow]?.dark ? t.dataset.night : t.dataset.day)); };
+    $('mode').onclick = e => { const v = e.target.dataset.v; if (v) set('themeMode', v); };
+    $('fonts').innerHTML = Object.entries(st.fonts).map(([k, f]) =>
+      `<div class="ft" data-f="${k}"><div class="big" style="font-family:${f.css.fonthead}">${f.name}</div>
+       <div class="smp" style="font-family:${f.css.font}">额度总览 · 剩 88% · Hark 你好呀</div><small>${f.desc}</small></div>`).join('');
+    $('fonts').onclick = e => { const t = e.target.closest('.ft'); if (t) set('font', t.dataset.f); };
+    built = true;
+  }
+  function render(s) {
+    applyLook(s); S = s.settings;
+    if (!built) build(S);
+    const off = S.themeRotate === 'off';
+    document.querySelectorAll('.th').forEach(t => t.classList.toggle('on', off && (t.dataset.day === S.theme || t.dataset.night === S.theme)));
+    document.querySelectorAll('.th [data-t]').forEach(h => h.firstElementChild.classList.toggle('cur', h.dataset.t === S.themeNow));
+    const mode = !off ? '' : S.themeMode === 'system' ? 'system' : S.themes[S.themeNow]?.dark ? 'night' : 'day';
+    document.querySelectorAll('#mode div').forEach(d => d.classList.toggle('on', d.dataset.v === mode));
+    document.querySelectorAll('#rotate div').forEach(d => d.classList.toggle('on', d.dataset.v === S.themeRotate));
+    document.querySelectorAll('#agentbg div').forEach(d => d.classList.toggle('on', d.dataset.v === (S.agentBg || 'fade')));
+    document.querySelectorAll('.ft').forEach(t => t.classList.toggle('on', t.dataset.f === S.font));
+    document.querySelectorAll('.sw').forEach(sw => sw.classList.toggle('on', !!S[sw.dataset.k]));
+    if (document.getElementById('chat-sleep')) document.getElementById('chat-sleep').textContent = S.chatSleep || '-';
+    for (const k of ['uiScale', 'harkZoom']) if (document.activeElement !== $(k)) { $(k).value = S[k]; $(k + '-v').textContent = Math.round(S[k] * 100) + '%'; }
+    for (const k of ['maxAlive', 'discardAfterMin', 'pinnedIdleMin']) if (document.activeElement !== $(k)) $(k).value = S[k];
+    const f = S.fonts[S.font];
+    $('hark-font-tip').textContent = f.needsInstall ? `当前字体「${f.name}」需要先在电脑上安装（见下一项）` : `当前字体「${f.name}」系统自带，直接生效`;
+    $('dl-dir').textContent = S.downloadsDir || '';
+    $('ver').textContent = `HarkTabs v${S.version} · 每个账号独立登录，手动切换`;
+    $('notify-tip').textContent = !S.notifySupported ? '这台电脑的系统不支持通知'
+      : S.portable ? '免安装版没有开始菜单快捷方式时，Windows 可能不显示通知；没看到的话点「创建开始菜单快捷方式」，或改用安装版'
+      : '点一下，屏幕右下角应该弹出一条通知';
+    $('shortcut').style.display = S.portable || !S.packaged ? '' : 'none';
+    }
+  api.on('state', render);
+  api.send('ready');
+</script>
+</body></html>

@@ -1,0 +1,165 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'"><link rel="stylesheet" href="theme.css"><script src="look.js"></script><style>*{box-sizing:border-box}body{margin:0;padding:28px 32px 44px;background:var(--bg);color:var(--txt);font-size:14px}main{max-width:1080px;margin:auto}h1{font-size:23px;margin:0}h2{font-size:16px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px}p{margin:8px 0;line-height:1.8;color:var(--sub)}button,input,select{font:inherit;color:var(--txt);background:var(--btn);border:1px solid var(--btnline);border-radius:9px;padding:8px 12px}button{cursor:pointer}button:hover{background:var(--btnh)}button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.55;cursor:default}button.help{width:32px;height:32px;border-radius:50%;padding:0}button.ghost{background:none;border-color:transparent;color:var(--sub)}button.danger{color:var(--badtxt)}input[type=text],input[type=number],select{background:var(--inset);width:100%;min-width:0}input[type=checkbox]{accent-color:var(--acc)}label{display:block;color:var(--sub);font-size:12px;margin:12px 0 6px}label.check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--txt);margin:8px 0}.head,.row,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.head{margin:12px 0 22px}.grow{flex:1}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.actions{margin-top:14px}.muted,small,.note{color:var(--sub);font-size:12px;line-height:1.8}.status{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--sub)}.dot{width:8px;height:8px;background:var(--off);border-radius:50%;display:inline-block}.dot.on{background:var(--ok)}.dot.waiting{background:var(--warn)}.dot.bad{background:var(--bad)}.status.running{color:var(--ok)}.status.waiting{color:var(--warn)}.status.error{color:var(--bad)}#message{min-height:24px;margin:12px 0;color:var(--acctxt);line-height:1.7}#message.error{color:var(--badtxt)}.empty{padding:18px 0;color:var(--sub);line-height:1.8}.entry{border-top:1px solid var(--line);padding:16px 0}.entry:first-child{border-top:0}.entry.off{opacity:.7}.entry-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.entry-head b{font-size:14px}.entry p{font-size:12px;margin:5px 0}.entry details{margin-top:10px}summary{cursor:pointer;color:var(--sub);line-height:1.8}.manual{background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}.copy-row{display:flex;gap:8px}.copy-row input{flex:1}.copy-row button{flex:none}.mono,pre{font:12px Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}dialog{margin:auto;max-width:650px;width:92vw;max-height:85vh;overflow:auto;background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:14px;padding:24px}dialog::backdrop{background:#0006}.back{padding-left:0}.switch{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--txt)}.group-members{display:flex;gap:4px 18px;flex-wrap:wrap}.task-link{display:flex;align-items:center;justify-content:space-between;gap:12px}.badge{font-size:11px;color:var(--sub);padding:3px 7px;border-radius:6px;background:var(--inset)}[hidden]{display:none!important}@media(max-width:720px){body{padding:20px 16px}.grid{grid-template-columns:1fr}.copy-row{flex-wrap:wrap}.head{align-items:flex-start}}</style></head><body><main><div class="head"><div><h1>MCP 服务</h1><p>选择要使用的功能。</p></div><span class="grow"></span><button id="add">＋ 添加其他服务</button></div><section class="grid"><button class="card feature" id="open-local"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/></svg></span><span><b>本地连接</b><small>读取文件、修改代码、运行本机命令</small><span class="status" id="local-status"></span></span><span class="arrow">›</span></button><button class="card feature" id="open-collaboration"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="5" r="3"/><rect x="2" y="16" width="7" height="6" rx="1.5"/><rect x="15" y="16" width="7" height="6" rx="1.5"/><path d="M12 8v4M5.5 16v-4h13v4"/></svg></span><span><b>多代理协作</b><small>由组内主控安排其他账号一起完成任务</small><span class="status" id="collaboration-status"></span></span><span class="arrow">›</span></button><button class="card feature" id="open-handoff"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h15l-4-4M20 17H5l4 4M20 7v4M4 17v-4"/><circle cx="4" cy="7" r="2"/><circle cx="20" cy="17" r="2"/></svg></span><span><b>交接组</b><small>共享项目与交接资料，让组内账号接续任务</small><span class="status" id="handoff-status"></span></span><span class="arrow">›</span></button><button class="card feature" id="open-hub"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/></svg></span><span><b>本地统筹中心</b><small>任务看板、worktree 与额度派工（统筹中心连接操作，其他连接只读）</small></span><span class="arrow">›</span></button><button class="card feature" id="open-phone"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/><path d="M9 8l3-3 3 3M12 5v8"/></svg></span><span><b>手机同步</b><small>手机扫码配对，从电脑拉取账号列表、头像和分组</small><span class="status" id="phone-status"></span></span><span class="arrow">›</span></button><button class="card feature" id="open-remote"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="13" height="10" rx="1.5"/><path d="M6 19h5M8.5 15v4"/><rect x="16" y="9" width="6" height="12" rx="1.5"/><path d="M18 18.5h2"/></svg></span><span><b>手机远控</b><small>用手机查看和接着聊电脑上的 Codex、Antigravity 会话</small><span class="status" id="remote-status"></span></span><span class="arrow">›</span></button></section><div id="message" role="status"></div><details class="card" id="services"><summary>本机服务与其他 MCP <span class="muted">查看日志或编辑自己添加的服务</span></summary><div id="list"></div></details>  <div class="mask" id="mask"><div class="dlg">
+    <h2 id="dlg-t">添加服务</h2>
+    <label>名字</label><input type="text" id="f-name" placeholder="例如：本地项目 MCP">
+    <label>启动命令</label><input type="text" id="f-cmd" class="mono" placeholder="例如：npx -y @modelcontextprotocol/server-filesystem D:\Projects\my-app">
+    <div class="tip">和在命令行里输入的一样。frp 隧道也可以加在这里，例如：frpc.exe -c frpc.toml</div>
+    <label>工作目录（可选）</label><div class="pick"><input type="text" id="f-cwd" class="mono" placeholder="命令在哪个文件夹里运行"><button id="f-pick">选择…</button></div>
+    <div class="row2">
+      <div><label>备注（可选）</label><input type="text" id="f-note" placeholder="例如：给工作账号用"></div>
+      <div><label>端口（可选）</label><input type="number" id="f-port" placeholder="8080"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="f-auto"> 打开 HarkTabs 时自动启动</label>
+    <div class="dacts"><button class="ghost" id="f-cancel">取消</button><button class="pri" id="f-save">保存</button></div>
+  </div></div>
+<dialog id="phone-dlg"><h2>手机同步</h2>
+<p class="note">HarkTabs 会在这台电脑上开一个只读的小服务，手机扫码配对后从这里拉取账号列表（名称、头像、标记、常驻、分组）。手机上已登录的同一个 Hark 账号会自动对上，不会掉登录。<b>令牌、MCP 密钥、邮箱和注册信息永远不会发给手机</b>；登录状态默认也不发，新账号需要在手机上各登录一次。</p>
+<div class="row"><span class="status" id="ps-status"></span><span class="grow"></span><button id="ps-toggle" class="primary">启动</button></div>
+<div id="ps-error" class="note" style="color:var(--badtxt)"></div>
+<label class="check"><input type="checkbox" id="ps-auto"> 打开 HarkTabs 时自动启动</label>
+<label class="check"><input type="checkbox" id="ps-settings"> 同时同步设置（配色、字体、休眠、缩放等；不含本地连接）</label>
+<label class="check"><input type="checkbox" id="ps-logins"> 同步登录状态（把各账号在电脑上的 Hark 登录发给手机，手机不用再一个个登录）</label>
+<p class="note" id="ps-logins-warn" style="color:var(--warn)">开启后，<b>拿到配对密钥的人可以直接使用这里的全部 Hark 账号</b>。登录 Cookie 用配对密钥加密后才发出，局域网和隧道上都看不到明文；手机端也要在「设置 → 电脑同步」里打开「同步登录状态」才会写入。手机丢了或怀疑配对链接泄露，请马上点下面的「重新生成密钥」（以后就同步不到了）；注意已经写进那台手机的登录不会因此失效。</p>
+<label class="check"><input type="checkbox" id="ps-approvals"> 电脑上的批准卡片也发到手机，可以在手机上批准</label>
+<p class="note" style="color:var(--warn)">拿到配对密钥的人也能批准这里的电脑 MCP 请求（运行命令、写文件、控制应用）。怀疑泄露请马上重新生成密钥。</p>
+<div class="grid"><div><label>端口</label><input type="number" id="ps-port" min="1024" max="65535"></div><div><label>本机局域网地址</label><select id="ps-ip"></select></div></div>
+<label>远程地址（可选，在外面用流量时同步）</label><div class="copy-row"><input type="text" id="ps-remote" placeholder="例如 https://sync.example.com"><button id="ps-save-remote">保存</button></div>
+<p class="note" id="ps-remote-hint"></p>
+<div class="manual" style="text-align:center"><img id="ps-qr" alt="配对二维码" style="width:220px;height:220px;image-rendering:pixelated;background:#fff;border-radius:8px"><p class="note">用手机系统相机扫码，选择用 HarkTabs 打开即可配对。<br>扫不了时：手机 HarkTabs → 设置 → 电脑同步 → 粘贴配对链接。</p>
+<div class="actions" style="justify-content:center"><button id="ps-copy">复制配对链接</button><button id="ps-regen" class="ghost danger">重新生成密钥…</button></div></div>
+<p class="note">第一次启动时 Windows 防火墙可能会询问，请允许「专用网络」，手机和电脑要连在同一个 Wi-Fi。配对链接里含密钥，请不要发给别人；怀疑泄露就点「重新生成密钥」，旧手机需要重新扫码。</p>
+<div class="actions"><span class="grow"></span><button id="ps-close">关闭</button></div></dialog>
+<dialog id="remote-dlg"><h2>手机远控</h2>
+<p class="note">三项各自独立，可以只开其中一个。都需要先在「手机同步」里配对手机。</p>
+<p class="note" id="remote-pair-hint" style="color:var(--warn)" hidden>还没有手机连上。先在「手机同步」里启动并扫码配对手机。</p>
+<label class="check"><input type="checkbox" id="ps-codex"> 允许手机远控 Codex</label>
+<p class="note">开启后，配对的手机可以查看这台电脑上的 Codex 会话、接着聊、新开会话或停止；Codex 要批准的操作会同时出现在手机和电脑上，谁先答算谁。不会改动 Codex 自己的设置。</p>
+<div class="grid" id="ps-codex-row"><div><label>手机默认权限</label><select id="ps-codex-mode"><option value="approve">批准授权（推荐）：改文件、运行命令前先问你</option><option value="full">完全访问：不再询问，可读写整台电脑</option></select></div></div>
+<label class="check"><input type="checkbox" id="ps-agy"> 允许手机远控 Antigravity</label>
+<p class="note">开启后，配对的手机可以查看这台电脑上的 Antigravity 对话、接着聊、新开对话或停止；要批准的操作会同时出现在手机和电脑上，谁先答算谁。不会改动 Antigravity 自己的设置。</p>
+<div class="grid" id="ps-agy-row"><div><label>手机默认权限</label><select id="ps-agy-mode"><option value="approve">批准授权（推荐）：每次操作前先问你</option><option value="full">完全访问：自动「允许一次」，不再询问</option></select></div></div>
+<label class="check"><input type="checkbox" id="ps-zcode"> 允许手机远控 ZCode</label>
+<p class="note">开启后，配对的手机可以查看这台电脑上的 ZCode 会话（按桌面版的项目分组）、接着聊、新开会话或停止；要批准的操作会同时出现在手机和电脑上，谁先答算谁，只有「允许一次」和「拒绝」。不会改动 ZCode 自己的设置。</p>
+<div class="grid" id="ps-zcode-row"><div><label>手机默认权限</label><select id="ps-zcode-mode"><option value="approve">批准授权（推荐）：改动前先问你</option><option value="full">完全访问：自动「允许一次」，不再询问</option></select></div>
+<div><label>ZCode 安装目录（可选）</label><div class="copy-row"><input type="text" id="ps-zcode-dir" placeholder="默认 %LOCALAPPDATA%\Programs\ZCode"><button id="ps-zcode-dir-save">保存</button></div></div></div>
+<div class="actions"><span class="grow"></span><button id="remote-close">关闭</button></div></dialog>
+</main><style>.feature{text-align:left;display:flex;align-items:center;gap:14px;width:100%;min-height:120px}.feature b{display:block;font-size:16px;margin-bottom:5px}.feature small{display:block;margin-bottom:9px}.feature-icon{font-size:27px;color:var(--acctxt);width:36px;text-align:center}.feature-icon svg{width:28px;height:28px;display:block}.arrow{font-size:25px;color:var(--sub);margin-left:auto}.mask{position:fixed;inset:0;background:#0006;display:none;place-items:center;z-index:9}.mask.on{display:grid}.dlg{width:min(560px,92vw);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}.row2{display:grid;grid-template-columns:1fr 130px;gap:12px}.pick,.dacts{display:flex;gap:8px}.dacts{justify-content:flex-end;margin-top:18px}.chk{display:flex;gap:8px;align-items:center}.tip{font-size:12px;color:var(--sub);line-height:1.8}.cmd{margin:10px 0;color:var(--sub);font:12px Consolas,monospace;overflow-wrap:anywhere}.meta{font-size:12px;color:var(--sub)}.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.log{display:none;background:var(--inset);padding:12px;border-radius:8px;max-height:220px;overflow:auto}.showlog .log{display:block}.pri{background:var(--acc);color:#fff}.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.s,.probe{font-size:12px;color:var(--sub)}</style><script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let last=null,editId=null;const showLog=new Set();
+function serviceStatus(m){
+  if(m.status==='running')return {kind:'running',label:'运行中'};
+  if(m.status==='waiting')return {kind:'waiting',label:'重连中（0 连接）'};
+  if(m.status==='error')return {kind:'error',label:'启动失败'};
+  if(m.status==='starting')return {kind:'waiting',label:'启动中'};
+  return {kind:'off',label:'已停止'};
+}
+function connectionStatus(s,collaboration=false){
+  const pl=s.pcLink||{},b=s.brain||{},services=s.mcp||[];
+  if(!(collaboration?b.enabled:pl.enabled))return {kind:'off',label:'已关闭'};
+  const computer=services.find(m=>m.id===pl.serviceId)||services.find(m=>/\bhark_mcp\.py\b/i.test(m.cmd||''));
+  const tunnel=services.find(m=>m.id===pl.tunnelId)||services.find(m=>/\b(?:cloudflared|frpc)(?:\.exe)?\b/i.test(m.cmd||''));
+  if((collaboration&&b.serverError)||[computer,tunnel].some(m=>m?.status==='error')||['failed','nopython'].includes(pl.deps?.state))return {kind:'error',label:'启动失败'};
+  if(computer?.status==='running'&&tunnel?.status==='running')return collaboration&&!b.listening?{kind:'waiting',label:'启动中'}:{kind:'running',label:'运行中'};
+  if(tunnel?.status==='waiting')return {kind:'waiting',label:'隧道重连中'};
+  if([computer,tunnel].some(m=>['starting','waiting'].includes(m?.status))||['checking','installing'].includes(pl.deps?.state))return {kind:'waiting',label:'启动中'};
+  return {kind:'waiting',label:'等待服务'};
+}
+function statusMarkup(state){const dot={running:'on',waiting:'waiting',error:'bad',off:''}[state.kind];return `<span class="dot ${dot}" aria-hidden="true"></span><span>${esc(state.label)}</span>`;}
+function render(s){last=s;applyLook(s);renderPhone();const hw=s.handoff?.windows||[],hr=hw.filter(w=>['running','draining','summarizing','starting'].includes(w.state)).length;$('handoff-status').innerHTML=statusMarkup({kind:hr?'running':'off',label:hr?hr+' 个窗口运行中':hw.length?hw.length+' 个任务窗口':'尚未开始'});for(const [id,collaboration] of [['local-status',false],['collaboration-status',true]]){const state=connectionStatus(s,collaboration),el=$(id);el.className='status '+state.kind;el.innerHTML=statusMarkup(state);}$('list').innerHTML=(s.mcp||[]).map(m=>`<article class="entry${showLog.has(m.id)?' showlog':''}"><div class="top"><b>${esc(m.name)}</b><span class="status ${serviceStatus(m).kind}">${statusMarkup(serviceStatus(m))}</span></div><div class="cmd">${esc(m.cmd)}</div><div class="meta">${esc(m.cwd||'')}${m.port?' · 本机端口 '+esc(m.port):''}</div><pre class="log" id="log-${esc(m.id)}">${esc((m.logTail||[]).join('\n'))}</pre><div class="probe" id="probe-${esc(m.id)}"></div><div class="acts">${['running','waiting'].includes(m.status)?`<button data-a="stop" data-id="${esc(m.id)}">停止</button>`:`<button data-a="start" data-id="${esc(m.id)}">启动</button>`}<button data-a="log" data-id="${esc(m.id)}">${showLog.has(m.id)?'收起日志':'查看日志'}</button>${m.port?`<button data-a="probe" data-id="${esc(m.id)}">检查连接</button>`:''}${m.port&&!['running','waiting'].includes(m.status)?`<button data-a="free" data-id="${esc(m.id)}" title="端口被旧进程占用（WinError 10048）时使用">结束旧进程</button>`:''}<span class="grow"></span><button data-a="edit" data-id="${esc(m.id)}">编辑</button><button class="ghost danger" data-a="del" data-id="${esc(m.id)}">删除</button></div></article>`).join('')||'<p class="empty">还没有其他服务。使用上方功能时会使用程序自带的本机 MCP。</p>';for(const id of showLog)loadLog(id);}
+  async function loadLog(id) {
+    const el = $('log-' + id); if (!el) return;
+    const lines = await api.invoke('mcp-log', id);
+    el.textContent = lines.length ? lines.join('\n') : '（还没有输出）';
+    el.scrollTop = el.scrollHeight;
+  }
+  $('list').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const id = b.dataset.id, a = b.dataset.a;
+    if (a === 'start') api.send('mcp-start', id);
+    if (a === 'stop') api.send('mcp-stop', id);
+    if (a === 'log') { showLog.has(id) ? showLog.delete(id) : showLog.add(id); render(last); }
+    if (a === 'copy') { api.send('copy', b.dataset.v); b.textContent = '已复制 ✓'; setTimeout(() => last && render(last), 1200); }
+    if (a === 'edit') openDlg(last.mcp.find(x => x.id === id));
+    if (a === 'access') api.send('show','mcp-local');
+    if (a === 'probe') {
+      b.disabled=true;
+      const el=$('probe-'+id);if(el)el.textContent='正在检查本地连接…';
+      try { const r=await api.invoke('mcp-probe',{id});const target=$('probe-'+id);if(target)target.textContent=r?.msg||(r?.ok?'本地连接成功':'未能连接本地服务'); }
+      catch { const target=$('probe-'+id);if(target)target.textContent='检查失败，请查看服务日志。'; }
+      b.disabled=false;
+    }
+    if (a === 'free') {
+      b.disabled=true;
+      const el=$('probe-'+id);if(el)el.textContent='正在查找占用端口的进程…';
+      try { const r=await api.invoke('mcp-port-free',{id});const target=$('probe-'+id);if(target)target.textContent=r?.msg||''; }
+      catch { const target=$('probe-'+id);if(target)target.textContent='操作失败，请查看日志。'; }
+      b.disabled=false;
+    }
+    if (a === 'del' && confirm('删除这个服务？（正在运行的会先停止）')) api.send('mcp-del', id);
+  };
+  function openDlg(m) {
+    editId = m?.id || null;
+    $('dlg-t').textContent = m ? '编辑服务' : '添加服务';
+    $('f-name').value = m?.name || ''; $('f-cmd').value = m?.cmd || ''; $('f-cwd').value = m?.cwd || '';
+    $('f-note').value = m?.note || ''; $('f-port').value = m?.port || ''; $('f-auto').checked = !!m?.auto;
+    $('mask').classList.add('on'); $('f-name').focus();
+  }
+  $('add').onclick = () => openDlg(null);
+  $('f-cancel').onclick = () => $('mask').classList.remove('on');
+  $('f-pick').onclick = async () => { const d = await api.invoke('pick-dir'); if (d) $('f-cwd').value = d; };
+  $('f-save').onclick = async () => {
+    if (!$('f-cmd').value.trim()) { $('f-cmd').focus(); return; }
+    await api.invoke('mcp-save', { id: editId, name: $('f-name').value.trim() || '未命名服务', cmd: $('f-cmd').value.trim(),
+      cwd: $('f-cwd').value.trim(), note: $('f-note').value.trim(), port: $('f-port').value, auto: $('f-auto').checked });
+    $('mask').classList.remove('on');
+  };
+
+
+function phoneState(s){const p=s.phoneSync||{};if(p.error)return {kind:'error',label:'启动失败'};if(!p.running)return {kind:'off',label:'已停止'};return {kind:'running',label:p.last?'运行中 · 上次同步 '+new Date(p.last.at).toLocaleTimeString('zh-CN',{hour12:false}):'运行中'};}
+let phoneInfo=null;
+async function phoneCall(arg){const r=await api.invoke('phone-sync',arg);if(!r)return;if(!r.ok){alert(r.msg||'操作失败');}else phoneInfo=r;renderPhone();return r;}
+function renderPhone(){
+  const st=phoneState(last||{}),el=$('phone-status');el.className='status '+st.kind;el.innerHTML=statusMarkup(st);
+  renderRemote();
+  if(!$('phone-dlg').open||!phoneInfo)return;
+  const v=(last&&last.phoneSync)||phoneInfo.view;
+  $('ps-status').className='status '+st.kind;$('ps-status').innerHTML=statusMarkup(st);
+  $('ps-toggle').textContent=v.running?'停止':'启动';$('ps-toggle').className=v.running?'':'primary';
+  $('ps-error').textContent=v.error||'';
+  $('ps-auto').checked=!!v.auto;$('ps-settings').checked=!!v.includeSettings;$('ps-logins').checked=!!v.syncLogins;$('ps-approvals').checked=v.approvals!==false;
+  if(document.activeElement!==$('ps-port'))$('ps-port').value=v.port;
+  if(document.activeElement!==$('ps-remote'))$('ps-remote').value=v.remoteUrl||'';
+  $('ps-ip').innerHTML=(phoneInfo.ips||[]).map(x=>`<option value="${esc(x.ip)}"${x.ip===phoneInfo.lanIp?' selected':''}>${esc(x.ip)}（${esc(x.name)}）</option>`).join('')||'<option value="">没找到局域网地址</option>';
+  $('ps-remote-hint').textContent=`在你现有的 Cloudflare 隧道里加一个公共主机名，指向 http://localhost:${v.port}，再把那个 https 地址填在这里。HarkTabs 不会改动你的隧道或 DNS。`;
+  $('ps-qr').src=phoneInfo.qr||'';
+}
+function remoteState(s){const p=s.phoneSync||{},paired=!!(p.running&&p.last),c=p.codex===true,a=p.antigravity===true,z=p.zcode===true;let label=`Codex ${c?'已开':'未开'} · Antigravity ${a?'已开':'未开'} · ZCode ${z?'已开':'未开'}`;if(!paired)label+=' · 先在手机同步里配对手机';return {kind:(c||a||z)?(paired?'running':'waiting'):'off',label,paired};}
+function renderRemote(){
+  const st=remoteState(last||{}),el=$('remote-status');el.className='status '+st.kind;el.innerHTML=statusMarkup(st);
+  if(!$('remote-dlg').open)return;
+  const v=(last&&last.phoneSync)||(phoneInfo&&phoneInfo.view)||{};
+  $('ps-codex').checked=!!v.codex;$('ps-codex-mode').value=v.codexMode==='full'?'full':'approve';$('ps-codex-row').hidden=!v.codex;
+  $('ps-agy').checked=!!v.antigravity;$('ps-agy-mode').value=v.agyMode==='full'?'full':'approve';$('ps-agy-row').hidden=!v.antigravity;
+  $('ps-zcode').checked=!!v.zcode;$('ps-zcode-mode').value=v.zcodeMode==='full'?'full':'approve';$('ps-zcode-row').hidden=!v.zcode;if(document.activeElement!==$('ps-zcode-dir'))$('ps-zcode-dir').value=v.zcodeDir||'';
+  $('remote-pair-hint').hidden=st.paired;
+}
+$('open-remote').onclick=()=>{$('remote-dlg').showModal();renderRemote();};
+$('remote-close').onclick=()=>$('remote-dlg').close();
+$('open-phone').onclick=async()=>{$('phone-dlg').showModal();await phoneCall({op:'get'});};
+$('ps-close').onclick=()=>$('phone-dlg').close();
+$('ps-toggle').onclick=()=>phoneCall({op:(last&&last.phoneSync&&last.phoneSync.running)?'stop':'start'});
+$('ps-auto').onchange=e=>phoneCall({op:'set',auto:e.target.checked});
+$('ps-settings').onchange=e=>phoneCall({op:'set',includeSettings:e.target.checked});
+$('ps-logins').onchange=e=>{if(e.target.checked&&!confirm('开启「同步登录状态」？\n\n开启后，拿到配对密钥的人可以直接使用这里的全部 Hark 账号。手机丢了或怀疑泄露时，请马上重新生成密钥。')){e.target.checked=false;return;}phoneCall({op:'set',syncLogins:e.target.checked});};
+$('ps-approvals').onchange=e=>phoneCall({op:'set',approvals:e.target.checked});
+$('ps-codex').onchange=e=>{if(e.target.checked&&!confirm('允许手机远控 Codex？\n\n拿到配对密钥的人可以让这台电脑上的 Codex 读写文件、运行命令。手机丢了或怀疑泄露，请马上关掉这里或重新生成密钥。')){e.target.checked=false;return;}phoneCall({op:'set',codex:e.target.checked}).then(renderRemote);};
+$('ps-codex-mode').onchange=e=>{if(e.target.value==='full'&&!confirm('手机默认用「完全访问」？\n\nCodex 不再询问，可以读写整台电脑、运行任何命令。只在完全信任当前任务时使用。')){e.target.value='approve';return;}phoneCall({op:'set',codexMode:e.target.value}).then(renderRemote);};
+$('ps-agy').onchange=e=>{if(e.target.checked&&!confirm('允许手机远控 Antigravity？\n\n拿到配对密钥的人可以让这台电脑上的 Antigravity 读写文件、运行命令。手机丢了或怀疑泄露，请马上关掉这里或重新生成密钥。')){e.target.checked=false;return;}phoneCall({op:'set',antigravity:e.target.checked}).then(renderRemote);};
+$('ps-agy-mode').onchange=e=>{if(e.target.value==='full'&&!confirm('手机默认用「完全访问」？\n\nAntigravity 要批准的操作会自动选「允许一次」，不再询问。只在完全信任当前任务时使用。')){e.target.value='approve';return;}phoneCall({op:'set',agyMode:e.target.value}).then(renderRemote);};
+$('ps-zcode').onchange=e=>{if(e.target.checked&&!confirm('允许手机远控 ZCode？\n\n拿到配对密钥的人可以让这台电脑上的 ZCode 读写文件、运行命令。手机丢了或怀疑泄露，请马上关掉这里或重新生成密钥。')){e.target.checked=false;return;}phoneCall({op:'set',zcode:e.target.checked}).then(renderRemote);};
+$('ps-zcode-mode').onchange=e=>{if(e.target.value==='full'&&!confirm('手机默认用「完全访问」？\n\nZCode 要批准的操作会自动选「允许一次」，不再询问（不会切到 yolo，也不会选「本项目都允许」）。只在完全信任当前任务时使用。')){e.target.value='approve';return;}phoneCall({op:'set',zcodeMode:e.target.value}).then(renderRemote);};
+$('ps-zcode-dir-save').onclick=()=>phoneCall({op:'set',zcodeDir:$('ps-zcode-dir').value.trim()}).then(renderRemote);
+$('ps-port').onchange=e=>phoneCall({op:'set',port:Number(e.target.value)});
+$('ps-ip').onchange=e=>phoneCall({op:'set',lanIp:e.target.value});
+$('ps-save-remote').onclick=()=>phoneCall({op:'set',remoteUrl:$('ps-remote').value.trim()});
+$('ps-copy').onclick=()=>{if(phoneInfo?.link){api.send('copy',phoneInfo.link);$('ps-copy').textContent='已复制 ✓';setTimeout(()=>$('ps-copy').textContent='复制配对链接',1500);}};
+$('ps-regen').onclick=()=>{if(confirm('重新生成配对密钥？已配对的手机会失效，需要重新扫码。'))phoneCall({op:'regen'});};
+$('open-handoff').onclick=()=>api.send('show','handoff');$('open-hub').onclick=()=>api.send('show','hub');$('open-local').onclick=()=>api.send('show','mcp-local');$('open-collaboration').onclick=()=>api.send('show','mcp-collaboration');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('mask').classList.remove('on');});api.on('state',s=>{if($('mask').classList.contains('on'))last=s;else render(s);});api.send('ready');</script></body></html>

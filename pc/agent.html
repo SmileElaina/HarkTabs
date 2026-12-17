@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<!-- 本地 Agent 对话：v0.7.4 只有界面，还没接入任何 agent。消息和配置只保存在本机（localStorage），不会发给任何程序或网站。 -->
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; }
+  body { font-size:14px; background:var(--bg); color:var(--txt); display:flex; overflow:hidden; }
+  button, input, select, textarea { font:inherit; color:var(--txt); }
+  button { cursor:pointer; }
+  svg { flex:none; }
+  /* 左：对话列表 */
+  aside { width:230px; flex:none; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:16px 10px 12px; gap:6px; }
+  .new { display:flex; align-items:center; gap:9px; padding:9px 11px; border-radius:10px; border:1px solid var(--btnline); background:var(--btn); }
+  .new:hover { background:var(--btnh); }
+  .new svg { width:16px; height:16px; }
+  .cap { color:var(--dim); font-size:11px; font-weight:600; letter-spacing:.08em; padding:12px 8px 4px; }
+  #threads { flex:1; overflow-y:auto; display:grid; align-content:start; gap:2px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  .th { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:9px; cursor:pointer; color:var(--txt2); }
+  .th:hover { background:var(--hover); color:var(--txt); }
+  .th.on { background:var(--active); color:var(--txt); }
+  .th .t { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .th .a { font-size:10.5px; color:var(--dim); flex:none; }
+  .th .x { visibility:hidden; background:none; border:0; color:var(--dim); width:20px; height:20px; border-radius:5px; }
+  .th:hover .x { visibility:visible; } .th .x:hover { background:var(--btnh); color:var(--txt); }
+  .empty-th { color:var(--dim); font-size:12px; padding:6px 10px; }
+  /* 右：对话 */
+  main { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .bar { display:flex; align-items:center; gap:10px; padding:14px 22px; border-bottom:1px solid var(--line); }
+  .bar h1 { font-size:15px; font-weight:650; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ghost { display:flex; align-items:center; gap:7px; background:none; border:1px solid transparent; border-radius:9px; padding:6px 10px; color:var(--txt2); }
+  .ghost:hover { background:var(--hover); color:var(--txt); }
+  .ghost svg { width:16px; height:16px; }
+  #log { flex:1; overflow-y:auto; padding:26px 0 10px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  .col { max-width:760px; margin:0 auto; padding:0 26px; }
+  .msg { margin:0 0 18px; display:flex; }
+  .msg.me { justify-content:flex-end; }
+  .msg .b { max-width:82%; padding:10px 14px; border-radius:14px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .msg.me .b { background:var(--active); border-bottom-right-radius:5px; }
+  .msg.sys .b { background:none; color:var(--sub); font-size:12.5px; border:1px dashed var(--line); }
+  .msg .who { font-size:11px; color:var(--dim); margin-bottom:4px; }
+  .hello { text-align:center; padding-top:12vh; }
+  .hello h2 { font-size:24px; font-weight:650; margin-bottom:8px; }
+  .hello p { color:var(--sub); line-height:1.7; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:22px; }
+  .chip { padding:8px 13px; border-radius:20px; border:1px solid var(--line); background:var(--card); color:var(--txt2); font-size:13px; }
+  .chip:hover { border-color:var(--acc); color:var(--txt); }
+  /* 输入框 */
+  .composer { padding:10px 0 20px; }
+  .box { border:1px solid var(--btnline); background:var(--card); border-radius:16px; padding:12px 12px 10px 16px; }
+  .box:focus-within { border-color:var(--acc); }
+  textarea { width:100%; border:0; outline:none; background:none; resize:none; line-height:1.6; min-height:26px; max-height:200px; }
+  .row { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .pick { display:flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--inset); border-radius:20px; padding:4px 6px 4px 10px; font-size:12.5px; color:var(--txt2); }
+  .pick select { border:0; background:none; outline:none; font-size:12.5px; max-width:180px; }
+  .pick select option { background:var(--card); }
+  .st { font-size:11px; padding:1px 7px; border-radius:10px; background:var(--track); color:var(--sub); }
+  .grow { flex:1; }
+  .send { width:34px; height:34px; border-radius:50%; border:0; background:var(--acc); color:#fff; display:grid; place-items:center; }
+  .send:disabled { opacity:.35; cursor:default; }
+  .send svg { width:16px; height:16px; }
+  .foot { text-align:center; color:var(--dim); font-size:11.5px; margin-top:8px; }
+  /* 配置弹窗 */
+  /* 配置页（在对话区里切换，不是弹窗） */
+  #cfgview { display:none; flex:1; overflow-y:auto; padding:26px 0 40px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  main.cfg #cfgview { display:block; }
+  main.cfg #log, main.cfg .composer { display:none; }
+  .sec { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-bottom:16px; }
+  .sec h3 { font-size:15px; margin-bottom:4px; }
+  .hint { color:var(--sub); font-size:12px; line-height:1.6; margin-bottom:10px; }
+  .ghost.on { background:var(--active); color:var(--txt); }
+  .ag { display:flex; align-items:center; gap:10px; padding:11px 2px; border-top:1px solid var(--line); }
+  .ag:first-child { border-top:0; }
+  .ag .n { font-weight:600; } .ag .d { color:var(--sub); font-size:12px; overflow-wrap:anywhere; }
+  .ag .info { flex:1; min-width:0; }
+  .btn { border:1px solid var(--btnline); background:var(--btn); border-radius:8px; padding:6px 11px; }
+  .btn:hover { background:var(--btnh); } .btn.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .btn.danger { color:var(--badtxt); }
+  .form { display:grid; grid-template-columns:90px 1fr; gap:10px 12px; align-items:center; margin-top:6px; }
+  .form label { color:var(--sub); font-size:12px; }
+  .form input, .form select { width:100%; background:var(--inset); border:1px solid var(--btnline); border-radius:8px; padding:7px 9px; }
+  .acts { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+
+  #history-nav{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}#threads{display:block;overflow:visible}
+  .projects-heading{display:flex;align-items:center;justify-content:space-between;padding:14px 8px 6px;color:var(--sub);font-size:12px}
+  .projects-heading button,.project-tools button,.project-tools summary{border:0;background:none;color:var(--sub);padding:3px 5px;border-radius:5px;cursor:pointer;list-style:none}
+  .project-row{display:flex;align-items:center;border-radius:9px;position:relative;min-height:34px}.project-row:hover,.project-row.selected{background:var(--hover)}
+  .project-open{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:8px;border:0;background:none;text-align:left;color:var(--txt2)}.project-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .project-tools{display:flex;opacity:0;align-items:center}.project-row:hover .project-tools,.project-row:focus-within .project-tools{opacity:1}.project-tools details[open]{opacity:1}.project-tools details{position:relative}.project-tools summary::-webkit-details-marker{display:none}
+  .project-menu{position:absolute;right:0;top:24px;z-index:4;min-width:112px;padding:5px;background:var(--card);border:1px solid var(--line);border-radius:9px;box-shadow:0 4px 18px #0002}.project-menu button{display:block;width:100%;text-align:left;padding:8px}.project-menu button:hover{background:var(--hover)}
+  .project-thread{padding:7px 8px 7px 35px;font-size:13px}.project-empty{padding:5px 8px 9px 35px;font-size:11px;color:var(--dim)}#projects-more{border:0;background:none;color:var(--sub);padding:8px;font-size:12px;text-align:left}
+  #project-editor{margin:auto;width:min(380px,90vw);padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--txt)}#project-editor::backdrop,#confirm-box::backdrop{background:#0006}#confirm-box{margin:auto;width:min(380px,90vw);padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--txt)}#project-editor label{display:block;margin:18px 0 8px;color:var(--sub)}#project-name{width:100%;padding:8px;border:1px solid var(--btnline);border-radius:7px;background:var(--inset)}
+</style></head>
+<body>
+  <aside>
+    <button class="new" id="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>新对话</button>
+    <div id="history-nav"><div class="projects-heading"><span>Projects</span><button id="project-add" title="新建项目" aria-label="新建项目">＋</button></div><div id="projects"></div><button id="projects-more" hidden>显示更多</button><div class="cap">对话</div><div id="threads"></div></div>
+    <div class="cap" id="workspace-label">本地 Agent</div>
+  </aside>
+  <dialog id="project-editor"><form id="project-form"><h3 id="project-editor-title">新建项目</h3><label for="project-name">项目名称</label><input id="project-name" maxlength="40" required autocomplete="off"><div class="acts"><button type="button" class="btn" id="project-cancel">取消</button><button type="submit" class="btn pri">保存</button></div></form></dialog>
+  <dialog id="confirm-box"><form method="dialog"><h3 id="confirm-msg" style="font-size:14px;font-weight:600;line-height:1.6"></h3><p id="confirm-sub" style="margin-top:8px;color:var(--sub);font-size:12px"></p><div class="acts"><button value="no" class="btn">取消</button><button value="yes" class="btn pri" id="confirm-ok">删除</button></div></form></dialog>
+  <main>
+    <div class="bar"><h1 id="title">新对话</h1>
+      <select id="thread-project" aria-label="对话所属项目" style="max-width:160px;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px"></select><button class="ghost" id="cfg" title="添加 / 修改本地 agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>配置</button></div>
+    <div id="log"><div class="col" id="msgs"></div></div>
+    <div id="cfgview"><div class="col">
+      <div class="sec">
+        <h3>已登记的 agent</h3>
+        <div class="hint">现在只保存名字和路径，不会启动或连接它们；以后接入时会用到这些信息。</div>
+        <div id="agents"></div>
+      </div>
+      <div class="sec">
+        <h3 id="f-title">添加 agent</h3>
+        <div class="form" id="form">
+          <label for="f-name">名称</label><input id="f-name" maxlength="30" placeholder="例如 DSH">
+          <label for="f-kind">类型</label><select id="f-kind"><option value="desktop">桌面程序</option><option value="cli">命令行</option></select>
+          <label for="f-path" id="f-path-l">程序路径</label><input id="f-path" maxlength="300" placeholder="例如 C:\Program Files\DSH\DSH.exe">
+          <label for="f-note">备注</label><input id="f-note" maxlength="60" placeholder="可不填">
+        </div>
+        <div class="acts"><button class="btn" id="f-reset">取消修改</button><button class="btn pri" id="f-save">保存</button></div>
+      </div>
+    </div></div>
+    <div class="composer"><div class="col">
+      <div class="box">
+        <textarea id="input" rows="1" placeholder="给本地 agent 发消息…（Enter 发送，Shift+Enter 换行）"></textarea>
+        <div class="row">
+          <span class="pick" title="这条消息交给哪个 agent"><select id="agent"></select><span class="st" id="agent-st">未接入</span></span>
+          <span class="grow"></span>
+          <button class="send" id="send" disabled title="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        </div>
+      </div>
+      <div class="foot">消息只保存在这台电脑上。</div>
+    </div></div>
+  </main>
+<script>
+  window.onerror = (m, s, l) => api.send('log', `agent: ${m} @${l}`);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ask = (msg, sub = '', ok = '删除') => new Promise(res => { const d = $('confirm-box'); $('confirm-msg').textContent = msg; $('confirm-sub').textContent = sub; $('confirm-ok').textContent = ok; d.returnValue = ''; d.onclose = () => res(d.returnValue === 'yes'); d.showModal(); $('confirm-ok').focus(); });
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  let agents = load('agents', null);
+  if (!agents) { agents = [{ id: 'dsh', name: 'DSH', kind: 'desktop', path: '', note: '' }, { id: 'zcode', name: 'ZCode', kind: 'desktop', path: '', note: '' }]; save('agents', agents); }
+  const mode=new URLSearchParams(location.search).get('mode')==='control'?'control':'agent';
+  const currentKey=mode==='control'?'curControlThread':'curAgentThread';
+  let threads = load('threads', []), cur = load(currentKey,load('curThread',null)), editId = null;
+  let latest=null, projects=load('projects',[]),projectFilter='all',expandedProjects=load('expandedProjects',[]),showAllProjects=load('showAllProjects',false);
+  const KIND = { desktop: '桌面程序', cli: '命令行' };
+  const agentName = id => agents.find(a => a.id === id)?.name || '已删除的 agent';
+
+  function renderAgents() {
+    const sel = $('agent'), prev = sel.value || load('lastAgent', '');
+    sel.innerHTML = agents.length ? agents.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('') : '<option value="">先添加一个 agent</option>';
+    if (agents.some(a => a.id === prev)) sel.value = prev;
+    $('agents').innerHTML = agents.length ? agents.map(a => `<div class="ag"><div class="info"><div class="n">${esc(a.name)} <span class="st">${KIND[a.kind] || a.kind}</span> <span class="st">未接入</span></div>` +
+      `<div class="d">${esc(a.path || '还没填路径')}${a.note ? ' · ' + esc(a.note) : ''}</div></div>` +
+      `<button class="btn" data-e="${esc(a.id)}">修改</button><button class="btn danger" data-d="${esc(a.id)}">删除</button></div>`).join('')
+      : '<div class="hint">还没有 agent，用下面的表单添加。</div>';
+    syncSend();
+  }
+  function renderThreads() {
+    renderProjects();
+    const shown=threads.filter(t=>(t.mode||'agent')===mode&&!t.project);
+    $('threads').innerHTML = shown.length ? shown.map(t => `<div class="th${t.id === cur ? ' on' : ''}" data-t="${esc(t.id)}"><span class="t">${esc(t.title)}</span>` +
+      `<span class="a">${esc(t.mode==='control'?'本地调度':agentName(t.agent))}</span><button class="x" data-x="${esc(t.id)}" title="删除对话">×</button></div>`).join('')
+      : '<div class="empty-th">还没有对话</div>';
+  }
+  function renderMsgs() {
+    const t = threads.find(t => t.id === cur);
+    if (isCfg()) return;
+    if(mode==='control') return renderControl(t);
+    $('title').textContent = t ? t.title : (projects.find(p=>p.id===projectFilter)?.name || '新对话');
+    if (!t) {
+      $('msgs').innerHTML = `<div class="hello"><h2>今天想让 agent 做点什么？</h2><p>选一个本地 agent，直接说目标就行。</p>` +
+        `<div class="chips">${['看看这个项目的结构', '帮我修一个 bug', '写一段说明文档'].map(x => `<button class="chip">${x}</button>`).join('')}</div></div>`;
+      return;
+    }
+    $('msgs').innerHTML = t.msgs.map(m => m.role === 'me'
+      ? `<div class="msg me"><div class="b">${esc(m.text)}</div></div>`
+      : `<div class="msg sys"><div><div class="who">${esc(agentName(t.agent))}</div><div class="b">${esc(m.text)}</div></div></div>`).join('');
+    $('log').scrollTop = $('log').scrollHeight;
+  }
+  function syncSend() { $('send').disabled = !$('input').value.trim() || (mode==='agent'&&!agents.length); }
+  function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(200, i.scrollHeight) + 'px'; }
+  function send() {
+    if(mode==='control')return sendControl();
+    const text = $('input').value.trim(), agent = $('agent').value;
+    if (!text || !agent) return;
+    let t = threads.find(t => t.id === cur);
+    if (!t) { t = { id: uid(), title: text.slice(0, 24), agent, mode, project:projectFilter==='all'||projectFilter==='none'?'':projectFilter, msgs: [] }; threads.unshift(t); cur = t.id; }
+    t.msgs.push({ role: 'me', text, at: Date.now() });
+    t.msgs.push({ role: 'sys', text: `${agentName(agent)} 还没有接入，这条消息没有发出去，只保存在本机。`, at: Date.now() });
+    save('threads', threads); save(currentKey, cur); save('lastAgent', agent);
+    $('input').value = ''; grow(); syncSend(); renderThreads(); renderMsgs();
+  }
+  $('input').oninput = () => { grow(); syncSend(); };
+  $('input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
+  $('send').onclick = send;
+  $('agent').onchange = () => save('lastAgent', $('agent').value);
+  $('new').onclick = () => { projectFilter='all'; if (isCfg()) setCfg(false); cur = null; save(currentKey, cur); renderThreads(); renderMsgs(); $('input').focus(); };
+  $('msgs').onclick = e => { const c = e.target.closest('.chip'); if (c) { $('input').value = c.textContent; grow(); syncSend(); $('input').focus(); } };
+  $('threads').onclick = e => {
+    const x = e.target.closest('[data-x]');
+    if (x) { ask('删除这个对话？').then(y => { if (!y) return; threads = threads.filter(t => t.id !== x.dataset.x); if (cur === x.dataset.x) cur = null; save('threads', threads); save(currentKey, cur); renderThreads(); renderMsgs(); }); return; }
+    const t = e.target.closest('[data-t]'); if (!t) return;
+    if (isCfg()) setCfg(false);
+    cur = t.dataset.t; save(currentKey, cur);
+    const th = threads.find(x => x.id === cur); if (th && agents.some(a => a.id === th.agent)) $('agent').value = th.agent;
+    renderThreads(); renderMsgs();
+  };
+  // 配置弹窗
+  function fillForm(a) { editId = a?.id || null; $('f-title').textContent = a ? '修改 ' + a.name : '添加 agent'; $('f-reset').style.display = a ? '' : 'none'; $('f-name').value = a?.name || ''; $('f-kind').value = a?.kind || 'desktop'; $('f-path').value = a?.path || ''; $('f-note').value = a?.note || ''; kindHint(); }
+  function kindHint() { const cli = $('f-kind').value === 'cli'; $('f-path-l').textContent = cli ? '启动命令' : '程序路径'; $('f-path').placeholder = cli ? '例如 dsh --chat' : '例如 C:\\Program Files\\DSH\\DSH.exe'; }
+  $('f-kind').onchange = kindHint;
+  // 配置页：在右边区域切换显示；再点一次「配置」或按 Esc 回到对话
+  function setCfg(on) {
+    document.querySelector('main').classList.toggle('cfg', on);
+    $('cfg').classList.toggle('on', on);
+    $('cfg').lastChild.textContent = on ? '返回对话' : '配置';
+    if (on) { fillForm(null); renderAgents(); $('title').textContent = 'Agent 配置'; } else renderMsgs();
+  }
+  const isCfg = () => document.querySelector('main').classList.contains('cfg');
+  $('cfg').onclick = () => mode==='control'?api.send('show','local'):setCfg(!isCfg());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isCfg()) setCfg(false); });
+  $('f-reset').onclick = () => fillForm(null);
+  $('f-save').onclick = () => {
+    const name = $('f-name').value.trim(); if (!name) return $('f-name').focus();
+    const a = { id: editId || uid(), name, kind: $('f-kind').value, path: $('f-path').value.trim(), note: $('f-note').value.trim() };
+    const i = agents.findIndex(x => x.id === a.id); if (i >= 0) agents[i] = a; else agents.push(a);
+    save('agents', agents); fillForm(null); renderAgents(); renderThreads(); renderMsgs();
+  };
+  $('agents').onclick = e => {
+    const ed = e.target.closest('[data-e]'), del = e.target.closest('[data-d]');
+    if (ed) fillForm(agents.find(a => a.id === ed.dataset.e));
+    if (del) ask('删除这个 agent？', '已有对话会保留。').then(y => { if (!y) return; agents = agents.filter(a => a.id !== del.dataset.d); save('agents', agents); renderAgents(); renderThreads(); renderMsgs(); });
+  };
+  function refreshWorkspace(){threads=load('threads',[]);projects=load('projects',[]);expandedProjects=load('expandedProjects',[]);showAllProjects=load('showAllProjects',false);cur=load(currentKey,cur);renderThreads();renderMsgs();}
+  const workspaceId=mode==='control'?'dispatch':'agent';
+  api.on('state', s => {applyLook(s);latest=s;if(s.current===workspaceId)refreshWorkspace();else if(mode==='control')renderMsgs();});
+  window.addEventListener('storage',e=>{if(latest?.current===workspaceId&&['threads','projects','expandedProjects','showAllProjects',currentKey].includes(e.key))refreshWorkspace();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWorkspace();});
+  renderAgents(); renderThreads(); renderMsgs();
+  initializeMode();
+  api.send('ready');
+
+  function projectThread(t) {
+    return `<div class="th project-thread${t.id===cur?' on':''}" data-t="${esc(t.id)}" role="button" tabindex="0"><span class="t">${esc(t.title)}</span><button class="x" data-x="${esc(t.id)}" title="删除对话" aria-label="删除对话">×</button></div>`;
+  }
+  function renderProjects(){
+    const opts=projects.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    $('thread-project').innerHTML='<option value="">未归入项目</option>'+opts;
+    $('thread-project').value=threads.find(t=>t.id===cur)?.project||(projectFilter==='all'?'':projectFilter);
+    const colors=['#b06cff','#fb8546','#36be85','#48a6fa','#ed6c91'];
+    $('projects').innerHTML=(showAllProjects?projects:projects.slice(0,5)).map((p,i)=>{
+      const expanded=expandedProjects.includes(p.id), children=threads.filter(t=>t.project===p.id&&(t.mode||'agent')===mode);
+      return `<section class="project"><div class="project-row${projectFilter===p.id&&!cur?' selected':''}"><button class="project-open" data-project="${esc(p.id)}" aria-expanded="${expanded}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${colors[i%colors.length]}" stroke-width="1.8"><path d="M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8z"/><path d="M8 12h8M8 16h5"/></svg><span>${esc(p.name)}</span></button><div class="project-tools"><button data-project-new="${esc(p.id)}" title="在项目中新建对话" aria-label="在项目中新建对话">＋</button><details><summary aria-label="项目选项" title="项目选项">⋯</summary><div class="project-menu"><button data-project-rename="${esc(p.id)}">重命名</button><button data-project-delete="${esc(p.id)}">删除项目</button></div></details></div></div>${expanded?`<div class="project-children">${children.map(projectThread).join('')||'<div class="project-empty">还没有对话</div>'}</div>`:''}</section>`;
+    }).join('')||'<div class="empty-th">添加项目，整理你的对话</div>';
+    $('projects-more').hidden=projects.length<=5;
+    $('projects-more').textContent=showAllProjects?'收起':'显示更多';
+  }
+  function saveExpanded(){save('expandedProjects',expandedProjects);}
+  function expandProject(id){if(!expandedProjects.includes(id)){expandedProjects.push(id);saveExpanded();}}
+  let editingProject=null;
+  function editProject(p){editingProject=p?.id||null;$('project-editor-title').textContent=p?'重命名项目':'新建项目';$('project-name').value=p?.name||'';$('project-editor').showModal();$('project-name').focus();}
+  $('project-add').onclick=()=>editProject(null);
+  $('project-cancel').onclick=()=>$('project-editor').close();
+  $('project-form').onsubmit=e=>{e.preventDefault();const name=$('project-name').value.trim();if(!name)return;let p=projects.find(p=>p.id===editingProject);if(p)p.name=name;else{p={id:uid(),name};projects.push(p);projectFilter=p.id;cur=null;expandProject(p.id);if(projects.length>5)showAllProjects=true;}save('projects',projects);$('project-editor').close();renderThreads();renderMsgs();};
+  $('projects-more').onclick=()=>{showAllProjects=!showAllProjects;save('showAllProjects',showAllProjects);renderProjects();};
+  $('projects').onclick=e=>{
+    const thread=e.target.closest('[data-t]');
+    if(thread){projectFilter=threads.find(t=>t.id===thread.dataset.t)?.project||'all';$('threads').onclick(e);return;}
+    const rename=e.target.closest('[data-project-rename]');if(rename){editProject(projects.find(p=>p.id===rename.dataset.projectRename));return;}
+    const del=e.target.closest('[data-project-delete]');if(del){const p=projects.find(p=>p.id===del.dataset.projectDelete);if(!p)return;del.closest('details')?.removeAttribute('open');ask('删除项目“'+p.name+'”？','对话会保留在普通对话列表中，不会删除本机文件。').then(y=>{if(!y)return;projects=projects.filter(x=>x.id!==p.id);threads.forEach(t=>{if(t.project===p.id)t.project='';});expandedProjects=expandedProjects.filter(id=>id!==p.id);saveExpanded();save('projects',projects);save('threads',threads);if(projectFilter===p.id)projectFilter='all';renderThreads();renderMsgs();});return;}
+    const add=e.target.closest('[data-project-new]');if(add){projectFilter=add.dataset.projectNew;expandProject(projectFilter);cur=null;save(currentKey,cur);if(isCfg())setCfg(false);renderThreads();renderMsgs();$('input').focus();return;}
+    const open=e.target.closest('[data-project]');if(open){const id=open.dataset.project;projectFilter=id;cur=null;save(currentKey,cur);if(expandedProjects.includes(id))expandedProjects=expandedProjects.filter(x=>x!==id);else expandedProjects.push(id);saveExpanded();if(isCfg())setCfg(false);renderThreads();renderMsgs();}
+  };
+  $('projects').onkeydown=e=>{if(e.target.matches('[data-t]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click();}};
+  $('thread-project').onchange=e=>{const t=threads.find(t=>t.id===cur);if(t){t.project=e.target.value;projectFilter=t.project||'all';if(t.project)expandProject(t.project);save('threads',threads);renderThreads();}else{projectFilter=e.target.value||'all';if(e.target.value)expandProject(e.target.value);renderProjects();}};
+  function initializeMode(){const t=threads.find(t=>t.id===cur&&(t.mode||'agent')===mode);cur=t?.id||null;projectFilter=t?.project||'all';if(t?.project)expandProject(t.project);save(currentKey,cur);setCfg(false);$('workspace-label').textContent=mode==='control'?'本地调度':'本地 Agent';$('cfg').title=mode==='control'?'设置主控账号、调度模型和工作账号':'配置本地 Agent';$('agent').parentElement.style.display=mode==='control'?'none':'';$('input').placeholder=mode==='control'?'描述目标，由 Hark 主控规划，再交给协作组的工作账号执行…':'给本地 Agent 发消息…';document.querySelector('.foot').textContent=mode==='control'?'Hark 主控负责思考，本地模型只整理和转交任务。首次使用请打开右上角配置。':'消息只保存在本机。';renderThreads();renderMsgs();syncSend();}
+  function renderControl(t){$('title').textContent=t?.title||projects.find(p=>p.id===projectFilter)?.name||'本地调度';const live=t?.runId&&latest?.local?.runs.find(r=>r.id===t.runId);if(live){const snapshot={id:live.id,state:live.state,tasks:live.tasks,error:live.error,result:live.result};if(JSON.stringify(t.runSnapshot)!==JSON.stringify(snapshot)){t.runSnapshot=snapshot;save('threads',threads);}}const run=live||t?.runSnapshot;let html=t?`<div class="msg me"><div class="b">${esc(t.goal||'')}</div></div>`:'<div class="hello"><h2>让 Hark 主控安排工作</h2><p>描述目标，Hark 主控负责规划，本地模型整理并转交任务，协作组的工作账号负责执行。<br>第一次使用，请先打开右上角的配置。</p></div>';if(run){const states={planning:'主控正在规划',routing:'正在整理任务',executing:'工作账号正在工作',summarizing:'主控正在汇总',done:'已完成',error:'暂时无法继续',stopped:'已停止',interrupted:'运行已中断',needs_input:'需要补充信息'};html+=`<div class="msg sys"><div class="b">${esc(states[run.state]||run.state)} · 已安排 ${run.tasks.length} 个任务${run.error?'\n'+esc(run.error):''}</div></div>`;if(run.result)html+=`<div class="msg"><div class="b">${esc(run.result)}</div></div>`;if(['planning','routing','executing','summarizing'].includes(run.state))html+=`<button class="btn" id="stop-control">停止本次协作</button>`;}if(t?.error)html+=`<div class="msg sys"><div class="b">${esc(t.error)}</div></div>`;$('msgs').innerHTML=html;const stop=$('stop-control');if(stop)stop.onclick=()=>api.invoke('local-stop',run.id);}
+  async function sendControl(){const goal=$('input').value.trim();if(!goal)return;const prefs=latest?.local?.preferences;if(!prefs?.masterId){$('msgs').innerHTML='<div class="hello"><p>请先在右上角选择主控账号、本地调度模型和协作组的工作账号。</p></div>';return;}const t={id:uid(),title:goal.slice(0,24),mode:'control',project:projectFilter==='all'||projectFilter==='none'?'':projectFilter,goal,msgs:[]};threads.unshift(t);cur=t.id;$('input').value='';grow();syncSend();save('threads',threads);save(currentKey,cur);renderThreads();renderMsgs();try{const result=await api.invoke('local-start',{...prefs,goal});if(result?.ok)t.runId=result.id;else t.error=result?.msg||'暂时无法开始，请检查配置';}catch{t.error='启动失败，请稍后再试';}save('threads',threads);renderMsgs();}
+</script>
+</body></html>

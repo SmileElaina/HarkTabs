@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<title>文件预览</title>
+<script src="media-viewer.js"></script>
+<style>html,body{margin:0;height:100%;background:#0b0d14;overflow:hidden}</style></head>
+<body><script>
+const viewer = HarkMediaViewer.install({ document });
+async function boot() {
+  const r = await api.invoke('preview-window-init');
+  if (!r || !r.ok) { window.close(); return; }
+  const d = r.result;
+  const openFile = p => api.invoke('file-open', { path: p });
+  const copyText = t => api.send('copy', t);
+  if (d.kind === 'image') viewer.openImage({ src: d.dataUrl, title: d.name, path: d.path, onOpenFile: openFile, onCopyPath: copyText });
+  else viewer.openText({ title: d.name, path: d.path, text: d.text, line: d.line, truncated: d.truncated, onOpenFile: openFile, onCopyPath: copyText, onCopyText: copyText });
+  const obs = new MutationObserver(() => { if (!viewer.isOpen()) window.close(); });
+  obs.observe(document.body, { childList: true });
+}
+boot();
+</script></body></html>

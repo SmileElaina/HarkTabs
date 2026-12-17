@@ -1,0 +1,112 @@
+name: Build PC
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pc/**'
+      - '.github/workflows/pc.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: pc
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install MCP service dependencies
+        run: python -m pip install -r hark-mcp/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          # .npmrc 里是国内镜像（本地用），CI 上用官方源
+          rm -f .npmrc
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+
+      - name: Test permissions, transport and registration lifecycle
+        env:
+          HARKTABS_PYTHON: python
+        run: npm test
+
+      - name: Test MCP keys over real HTTP
+        run: python test/mcp-access-http.py
+
+      - name: Test workspaces, tool switches and command approval
+        run: python test/harkmcp-workspaces.py
+
+      - name: Test file access levels, deny list and app control
+        run: python test/harkmcp-sandbox.py
+
+      - name: Test Electron UI and native registration flow
+        run: npm run test:ui
+
+      - name: Build installer and portable zip
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Check artifacts
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          ls -la dist
+          test -f "dist/HarkTabs-Setup-$VER.exe"
+          test -f "dist/HarkTabs-$VER-portable.zip"
+          # 运行时文件都要在包里
+          ls dist/win-unpacked/resources
+          node -e 'const fs=require("fs"),asar=require("@electron/asar");fs.writeFileSync("asar.txt",asar.listPackage("dist/win-unpacked/resources/app.asar").join("\n"))'
+          for f in /main.js /brain-policy.js /brain-engine.js /brain-hark.js /brain-handoff.js /brain-handoff-storage.js /brain-task-notifications.js /handoff.html /brain-mcp.js /brain-model.js /brain-local.js /mcp-access.js /pc-link.js /pc-workspaces.js /pc-confirm.js /agent-relay.js /file-preview.js /media-viewer.js /preview.html /phone-sync.js /account-groups.js /port-owner.js /node_modules/qrcode-generator/package.json /hark-mcp/hark_mcp.py /brain.html /local.html /preload.js /themes.js /look.js /theme.css /fx.css /fx/star-night.jpg /sidebar.html /settings.html /dashboard.html /mcp.html /titlebar.html /prompt.html /icon.png /fonts/SmileySans-Oblique.ttf.woff2 /fonts/LXGWWenKaiScreen-subset.ttf; do
+            grep -qxF "$f" <(tr -d '\r' < asar.txt | tr '\\' '/') || { echo "缺少 $f"; exit 1; }
+          done
+          test -f dist/win-unpacked/resources/app.asar.unpacked/fonts/LXGWWenKaiScreen-subset.ttf
+          test -f dist/win-unpacked/MCP使用说明.md
+          test -f dist/win-unpacked/RELEASE_NOTES.md
+          # 自带的 HarkMCP 是真实文件夹 resources\HarkMCP（安装包和便携 zip 都要有），密钥 / 日志不进包
+          for f in hark_mcp.py requirements.txt start.bat; do test -f "dist/win-unpacked/resources/HarkMCP/$f" || { echo "缺少 resources/HarkMCP/$f"; exit 1; }; done
+          test ! -e dist/win-unpacked/resources/HarkMCP/config.json
+          unzip -l "dist/HarkTabs-$VER-portable.zip" | tr '\\' '/' | grep -q 'resources/HarkMCP/hark_mcp.py' || { echo "便携 zip 缺少 resources/HarkMCP/hark_mcp.py"; exit 1; }
+          for f in /registration-core.js /registration-mail.js /registration-webmail.js /registration-browser.js /registration-ipc.js /registration.html /node_modules/imapflow/dist/cjs/imap-flow.js /node_modules/mailparser/dist/cjs/simple-parser.js; do
+            grep -qxF "$f" <(tr -d '\r' < asar.txt | tr '\\' '/') || { echo "缺少注册运行时 $f"; exit 1; }
+          done
+
+      - uses: actions/upload-artifact@v5
+        # Releases are the canonical downloads. A full Actions archive quota must
+        # not prevent publishing the already tested installer and portable zip.
+        # 分支手动构建（非 main）没有 Release，artifact 就是唯一的包：上传失败要让构建报错
+        continue-on-error: ${{ github.ref == 'refs/heads/main' }}
+        with:
+          name: HarkTabs-v${{ env.VER }}
+          retention-days: ${{ github.ref == 'refs/heads/main' && 1 || 7 }}
+          if-no-files-found: error
+          path: |
+            pc/dist/HarkTabs-Setup-*.exe
+            pc/dist/HarkTabs-*-portable.zip
+
+      - name: Publish GitHub Release
+        # 只在 main 上建 tag / 发 Release；其他分支（手动触发）只产出 Actions artifact
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="pc-v$VER"
+          FLAGS=()
+          if [[ "$VER" == *-* ]]; then FLAGS+=(--prerelease); fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "HarkTabs PC v$VER" --notes-file RELEASE_NOTES.md --latest=false "${FLAGS[@]}"
+          fi
+          gh release upload "$TAG" "dist/HarkTabs-Setup-$VER.exe" "dist/HarkTabs-$VER-portable.zip" --clobber

@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<script src="md.js"></script>
+<script src="media-viewer.js"></script>
+<!-- 本地 agent：直接接电脑上 Codex / Antigravity / ZCode 的已有会话，和手机远控用同一套桥。
+     会话内容只在主进程和这个页面之间传，不发给任何网站；这个页面不存任何会话内容。 -->
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; }
+  body { font-size:14px; background:var(--bg); color:var(--txt); display:flex; overflow:hidden; }
+  button, textarea, input { font:inherit; color:var(--txt); }
+  button { cursor:pointer; }
+  svg { flex:none; }
+  .mono { font-family:ui-monospace,"Cascadia Code",Consolas,monospace; }
+  /* 每家一个识别色（只用在小圆点和徽标上） */
+  [data-k="codex"] { --ag:#10a37f; } [data-k="agy"] { --ag:#4c8df6; } [data-k="zcode"] { --ag:#8b6cff; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--ag, var(--acc)); flex:none; }
+
+  /* ---------- 左栏 ---------- */
+  aside { width:272px; flex:none; border-right:1px solid var(--line); background:var(--side); display:flex; flex-direction:column; position:relative; }
+  .side-top { padding:16px 14px 10px; display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+  .brand { display:flex; align-items:center; gap:8px; }
+  .brand h2 { margin-right:auto; font-size:14px; font-weight:650; }
+  .ib { width:30px; height:30px; display:grid; place-items:center; border-radius:8px; border:0; background:none; color:var(--txt2); }
+  .ib:hover { background:var(--hover); color:var(--txt); }
+  .ib svg { width:16px; height:16px; }
+  .ib.spin svg { animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .agents { display:flex; gap:4px; padding:3px; border-radius:11px; background:var(--btn); border:1px solid var(--btnline); }
+  .agents button { flex:1; min-width:0; display:flex; align-items:center; justify-content:center; gap:6px; border:0; background:none; border-radius:8px; padding:6px 4px; color:var(--txt2); font-size:12.5px; white-space:nowrap; }
+  .agents button:hover { color:var(--txt); }
+  .agents button.on { background:var(--active); color:var(--txt); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .agents button[hidden] { display:none; }
+  .primary { display:flex; align-items:center; justify-content:center; gap:7px; padding:9px 12px; border-radius:10px; border:1px solid var(--btnline); background:var(--btn); font-weight:550; }
+  .primary:hover { background:var(--btnh); border-color:var(--acc); }
+  .primary svg { width:15px; height:15px; }
+  .search { display:flex; align-items:center; gap:7px; padding:0 10px; border-radius:9px; border:1px solid transparent; background:var(--hover); }
+  .search:focus-within { border-color:var(--acc); background:none; }
+  .search svg { width:14px; height:14px; color:var(--dim); }
+  .search input { flex:1; min-width:0; border:0; outline:0; background:none; padding:7px 0; font-size:13px; }
+  #list { flex:1; overflow-y:auto; padding:0 8px 12px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  .grp { color:var(--dim); font-size:11px; font-weight:600; letter-spacing:.06em; padding:12px 8px 4px; margin-top:2px; }
+  .th { padding:8px 10px; border-radius:9px; cursor:pointer; color:var(--txt2); display:grid; gap:3px; position:relative; }
+  .th:hover { background:var(--hover); color:var(--txt); }
+  .th.on { background:var(--active); color:var(--txt); }
+  .th.on .t em { padding-right:14px; } /* 给主题的选中角标留位置 */
+  .th .t { display:flex; align-items:center; gap:6px; min-width:0; }
+  .th .t span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .th .t em { margin-left:auto; flex:none; font-style:normal; font-size:11px; color:var(--dim); padding-left:6px; }
+  .grp + .th, .th + .th { margin-top:1px; }
+  .th .m { display:flex; gap:8px; font-size:11px; color:var(--dim); }
+  .th .m .f { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .live { width:7px; height:7px; border-radius:50%; background:var(--ag); flex:none; animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .hint { color:var(--dim); font-size:12.5px; padding:10px; line-height:1.7; }
+  .skel { height:44px; margin:4px 2px; border-radius:9px; background:linear-gradient(90deg,var(--hover),transparent,var(--hover)); background-size:200% 100%; animation:sk 1.4s linear infinite; }
+  @keyframes sk { to { background-position:-200% 0; } }
+  /* 选择用哪几家：浮在左栏上面，不挤列表 */
+  #pick { -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); display:none; position:absolute; top:50px; right:12px; z-index:5; width:236px; border:1px solid var(--btnline); background:var(--card, var(--bg)); border-radius:12px; padding:12px; gap:4px; box-shadow:0 10px 30px rgba(0,0,0,.22); }
+  #pick.on { display:grid; }
+  #pick .cap { font-size:12px; font-weight:600; color:var(--txt2); padding-bottom:4px; }
+  #pick label { display:flex; align-items:center; gap:9px; cursor:pointer; padding:6px 6px; border-radius:8px; }
+  #pick label:hover { background:var(--hover); }
+  #pick input { accent-color:var(--acc); }
+  #pick .hint { padding:6px 4px 0; font-size:11.5px; }
+
+  /* ---------- 右边对话 ---------- */
+  main { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .bar { display:flex; align-items:center; gap:12px; padding:12px 24px; border-bottom:1px solid var(--line); min-height:56px; }
+  .badge { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; padding:3px 9px; border-radius:999px; background:var(--hover); color:var(--txt2); flex:none; }
+  .bar .ttl { flex:1; min-width:0; display:grid; gap:2px; }
+  .bar h1 { justify-self:start; max-width:100%;  font-size:15px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .cwd { font-size:11.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .state { font-size:11.5px; color:var(--ag); display:none; align-items:center; gap:6px; flex:none; }
+  .running .state { display:flex; }
+  /* 额度：顶栏右边一颗胶囊，显示最紧的两项；点开看全部 */
+  #quota { position:relative; flex:none; }
+  #quota[hidden] { display:none; }
+  .qbtn { display:flex; align-items:center; gap:12px; padding:5px 11px; border-radius:999px; border:1px solid var(--btnline); background:var(--btn); font-size:11.5px; color:var(--txt2); }
+  .qbtn:hover { border-color:var(--acc); color:var(--txt); }
+  .qi { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .qi b { font-weight:550; color:var(--txt2); max-width:110px; overflow:hidden; text-overflow:ellipsis; }
+  .qi em { font-style:normal; font-variant-numeric:tabular-nums; font-weight:650; color:var(--txt); min-width:30px; text-align:right; }
+  .qbar { width:44px; height:5px; border-radius:3px; background:var(--hover); overflow:hidden; flex:none; }
+  .qbar s { display:block; height:100%; border-radius:3px; background:#2fbf71; text-decoration:none; }
+  .qbar s.mid { background:#e6a23c; } .qbar s.low { background:#e5484d; }
+  .qbtn.err { color:var(--dim); }
+  #qpop { display:none; position:absolute; top:calc(100% + 8px); right:0; z-index:6; width:300px; padding:12px; border-radius:12px; border:1px solid var(--btnline); background:var(--card-solid, var(--card, var(--bg))); box-shadow:0 10px 30px rgba(0,0,0,.22); }
+  #quota.on #qpop { display:grid; gap:10px; }
+  #qpop .qh { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--txt2); }
+  #qpop .qh span { margin-left:auto; font-weight:400; color:var(--dim); font-size:11px; }
+  #qpop .ib { width:24px; height:24px; } #qpop .ib svg { width:13px; height:13px; }
+  .qrow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; font-size:12.5px; }
+  .qrow b { font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .qrow em { font-style:normal; font-weight:650; font-variant-numeric:tabular-nums; }
+  .qrow .qbar { width:auto; grid-column:1 / -1; height:6px; }
+  .qrow small { grid-column:1 / -1; color:var(--dim); font-size:11px; }
+  #qpop .hint { padding:0; font-size:11.5px; }
+  #log { flex:1; overflow-y:auto; padding:24px 0 12px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  .col { max-width:800px; margin:0 auto; padding:0 28px; }
+  .note { color:var(--sub); font-size:12.5px; background:var(--hover); border-radius:10px; padding:8px 12px; margin-bottom:18px; display:flex; gap:8px; }
+  .msg { margin:0 0 18px; }
+  .msg.me { display:flex; justify-content:flex-end; }
+  .msg.me .b { max-width:80%; padding:9px 14px; border-radius:16px 16px 5px 16px; background:var(--active); line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .msg.ai { line-height:1.75; overflow-wrap:anywhere; }
+  /* Codex 的「批注」：用户在回复里选中一段写的意见，和 Codex 一样在消息上方显示「N 条注释」，点开看 */
+  .msg.me { flex-direction:column; align-items:flex-end; gap:6px; }
+  details.anno { max-width:80%; }
+  details.anno > summary { font-size:12px; color:var(--sub); padding:3px 10px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb, var(--card-solid, var(--card)) 70%, transparent); list-style:none; cursor:pointer; margin-left:auto; width:max-content; }
+  details.anno > summary::-webkit-details-marker { display:none; }
+  .anno-body { margin-top:6px; display:flex; flex-direction:column; gap:8px; }
+  .anno-it { padding:8px 12px; border-radius:10px; background:color-mix(in srgb, var(--card-solid, var(--card)) 85%, transparent); border:1px solid var(--line); font-size:13px; line-height:1.6; }
+  .anno-it q { display:block; quotes:none; color:var(--sub); border-left:3px solid color-mix(in srgb, var(--acc-solid, var(--acc)) 55%, var(--line)); padding-left:8px; margin-bottom:4px; white-space:pre-wrap; }
+  .anno-it div { white-space:pre-wrap; overflow-wrap:anywhere; }
+  /* 回复里的图片：先显示文件名占位，读到后换成图（点图片复制路径） */
+  .md .mdimg { display:inline-block; font-size:12px; color:var(--sub); padding:2px 8px; border:1px dashed var(--line); border-radius:6px; }
+  .md img.mdpic { display:block; max-width:min(100%, 420px); max-height:320px; border-radius:10px; margin:6px 0 10px; border:1px solid var(--line); cursor:pointer; object-fit:contain; background:var(--hover); }
+  /* ---- Markdown（md.js 渲染）：标题、列表、表格、代码块等各自排版 ---- */
+  .md > :first-child { margin-top:0; } .md > :last-child { margin-bottom:0; }
+  .md p { margin:0 0 10px; }
+  .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin:18px 0 8px; line-height:1.4; font-weight:650; }
+  .md h1 { font-size:19px; } .md h2 { font-size:17px; } .md h3 { font-size:15.5px; } .md h4, .md h5, .md h6 { font-size:14px; }
+  .md ul, .md ol { margin:0 0 10px; padding-left:22px; } .md li { margin:3px 0; } .md li > ul, .md li > ol { margin:3px 0 0; }
+  .md li::marker { color:var(--dim); }
+  .md li.has-task { list-style:none; margin-left:-20px; display:block; }
+  .md .task { display:inline-grid; place-items:center; width:15px; height:15px; margin-right:7px; border-radius:4px; border:1.5px solid var(--dim); font-size:10px; vertical-align:-2px; color:#fff; }
+  .md .task.done { background:var(--acc); border-color:var(--acc); }
+  .md blockquote { margin:0 0 10px; padding:2px 0 2px 12px; border-left:3px solid var(--line); color:var(--sub); }
+  .md hr { border:0; border-top:1px solid var(--line); margin:14px 0; }
+  .md a { color:var(--acc); text-decoration:none; } .md a:hover { text-decoration:underline; }
+  .md code { font-family:ui-monospace,"Cascadia Code",Consolas,monospace; font-size:.88em; padding:1px 5px; border-radius:5px; background:var(--hover); }
+  .md .fref { font-family:ui-monospace,"Cascadia Code",Consolas,monospace; font-size:.86em; padding:1px 6px; border-radius:5px; background:var(--hover); color:var(--acc); cursor:pointer; }
+  .md .tbl { margin:0 0 12px; overflow-x:auto; border:1px solid var(--line); border-radius:9px; }
+  .md table { border-collapse:collapse; width:100%; font-size:13px; }
+  .md th, .md td { padding:6px 11px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  .md th { font-weight:600; background:var(--hover); white-space:nowrap; } .md tr:last-child td { border-bottom:0; }
+  .md .cb { margin:4px 0 12px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--hover); }
+  .md .cb-h { display:flex; align-items:center; justify-content:space-between; padding:4px 6px 4px 12px; font-size:11.5px; color:var(--dim); border-bottom:1px solid var(--line); }
+  .md .cb-copy { border:0; background:none; color:var(--dim); font-size:11.5px; padding:2px 8px; border-radius:6px; }
+  .md .cb-copy:hover { background:var(--btn); color:var(--txt); }
+  .md pre { margin:0; padding:10px 12px; overflow-x:auto; font-size:12.5px; line-height:1.55; white-space:pre; }
+  .md pre code { padding:0; background:none; font-size:inherit; }
+  .md .tk-k { color:#c2569f; } .md .tk-s { color:#2f9a5b; } .md .tk-c { color:var(--dim); font-style:italic; } .md .tk-n { color:#c27a1c; }
+  .md pre.diff .dl { display:block; padding:0 4px; margin:0 -4px; }
+  .md .d-add { background:rgba(46,160,67,.16); color:#2f9a5b; } .md .d-del { background:rgba(229,72,77,.14); color:#d0454a; }
+  .md .d-hunk { color:#4c8df6; } .md .d-h { color:var(--dim); font-weight:600; }
+  /* ---- 区分度：用户消息、回复、过程三种样子拉开 ---- */
+  .msg.ai { color:var(--txt); }
+  .msg.me .b { background:color-mix(in srgb, var(--acc-solid, var(--acc)) 16%, var(--card-solid, var(--card))); border:1px solid color-mix(in srgb, var(--acc-solid, var(--acc)) 30%, transparent); color:var(--txt); }
+  details:not(.proc) > summary { color:var(--sub); }
+  .think-body { color:var(--sub); font-style:italic; }
+  .step { color:var(--txt2); } .step .h b { color:var(--txt); }
+  .steps-body, .think-body, .proc-body { border-left-color:color-mix(in srgb, var(--acc-solid, var(--acc)) 35%, var(--line)); }
+  /* ---- 特效主题：壁纸照常透出来，对话区垫一块半透明实底，字用实色、不叠彩字和阴影 ---- */
+  /* ---- 壁纸上的衬底，三选一（设置 → 性能 → 本地 Agent 对话衬底）：data-agentbg = solid / frost / fade ---- */
+  /* 实底：对话列整块几乎不透明，最清楚、最省 */
+  html[data-fx][data-wall][data-agentbg=solid] #col:not(:has(> .empty)) { background:color-mix(in srgb, var(--bg-solid, var(--bg)) 90%, transparent); }
+  /* 半透明磨砂：壁纸的颜色和轮廓透出来，细节虚掉 */
+  html[data-fx][data-wall][data-agentbg=frost] #col:not(:has(> .empty)) { background:color-mix(in srgb, var(--bg-solid, var(--bg)) 48%, transparent);
+    -webkit-backdrop-filter:blur(7px) saturate(1.15); backdrop-filter:blur(7px) saturate(1.15); }
+  html[data-fx][data-wall][data-agentbg=frost][data-mode=day] #col:not(:has(> .empty)) { background:color-mix(in srgb, var(--bg-solid, var(--bg)) 64%, transparent); }
+  html[data-fx][data-wall]:is([data-agentbg=solid], [data-agentbg=frost]) #col:not(:has(> .empty)) { border:1px solid color-mix(in srgb, var(--txt-solid, var(--txt)) 12%, transparent);
+    border-radius:18px; padding-top:22px; padding-bottom:12px; box-shadow:0 8px 30px rgba(0,0,0,.14); }
+  /* 两侧渐隐：不画框，只在对话列后面铺一条横向渐隐的底色带，两边壁纸照常清楚 */
+  html[data-fx][data-wall][data-agentbg=fade] main:not(:has(#col > .empty)) { background:linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--bg-solid, var(--bg)) 66%, transparent) 20%,
+    color-mix(in srgb, var(--bg-solid, var(--bg)) 66%, transparent) 80%, transparent 100%); }
+  html[data-fx][data-wall][data-agentbg=fade][data-mode=day] main:not(:has(#col > .empty)) { background:linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--bg-solid, var(--bg)) 80%, transparent) 20%,
+    color-mix(in srgb, var(--bg-solid, var(--bg)) 80%, transparent) 80%, transparent 100%); }
+  /* 共用：文字一圈同底色柔光描边；亮色主题字重加一档 */
+  html[data-fx][data-wall] #col :is(.msg, .md, summary, .step, .think-body, .empty) { text-shadow:0 0 1px color-mix(in srgb, var(--bg-solid, var(--bg)) 90%, transparent), 0 0 6px color-mix(in srgb, var(--bg-solid, var(--bg)) 85%, transparent); }
+  html[data-fx][data-wall] #col :is(pre, code, .cb, table) { text-shadow:none; }
+  html[data-fx][data-wall][data-mode=day] #col :is(.msg.ai, .md) { font-weight:500; }
+  html[data-fx][data-wall][data-mode=day] #col .md :is(strong, b, h1, h2, h3, th) { font-weight:700; }
+  html[data-fx][data-wall] .bar { background:color-mix(in srgb, var(--bg-solid, var(--bg)) 55%, transparent); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  html[data-fx][data-wall] .box { background:color-mix(in srgb, var(--card-solid, var(--card)) 72%, transparent); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  html[data-fx][data-wall] .note { background:color-mix(in srgb, var(--card-solid, var(--card)) 90%, transparent); }
+  html[data-fx][data-wall] .md :is(code, .fref, .cb, th) { background:color-mix(in srgb, color-mix(in srgb, var(--txt-solid, var(--txt)) 8%, var(--bg-solid, var(--bg))) 80%, transparent); }
+  html[data-fx] #col .md :is(h1, h2, h3, h4, h5, h6) { display:block; background:none; color:var(--txt); -webkit-text-fill-color:currentColor; text-shadow:none; }
+  html[data-fx] #col .md :is(h1, h2) { border-bottom:1px solid color-mix(in srgb, var(--acc-solid, var(--acc)) 35%, transparent); padding-bottom:4px; }
+  /* 已完成回合的过程：默认折叠成一行 */
+  details.proc { margin:0 0 10px; }
+  details.proc > summary { font-size:12.5px; color:var(--txt2); padding:4px 10px 4px 6px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb, var(--card-solid, var(--card)) 70%, transparent); }
+  details.proc > summary:hover { border-color:color-mix(in srgb, var(--acc-solid, var(--acc)) 50%, var(--line)); color:var(--txt); }
+  .proc-body { margin:8px 0 4px 6px; padding:2px 0 2px 14px; border-left:2px solid var(--line); }
+  .proc-body .msg.ai { color:var(--txt2); font-size:13.5px; }
+  details { margin:0 0 12px; }
+  summary { cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--dim); padding:3px 8px 3px 4px; border-radius:7px; user-select:none; }
+  summary::-webkit-details-marker { display:none; }
+  summary:hover { color:var(--txt2); background:var(--hover); }
+  summary svg { width:12px; height:12px; transition:transform .15s; }
+  details[open] > summary svg { transform:rotate(90deg); }
+  .think-body { margin:6px 0 0 10px; padding-left:12px; border-left:2px solid var(--line); color:var(--dim); font-size:12.5px; line-height:1.7; }
+  .steps-body { margin:6px 0 0 10px; padding-left:12px; border-left:2px solid var(--line); display:grid; gap:6px; }
+  .step { font-size:12px; color:var(--sub); display:grid; gap:3px; }
+  .step .h { display:flex; gap:7px; align-items:baseline; min-width:0; }
+  .step .h b { font-weight:600; color:var(--txt2); flex:none; }
+  .step .h span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .step .ok { color:var(--dim); } .step .bad { color:#e5484d; }
+  .step pre { max-height:120px; overflow:auto; padding:6px 9px; border-radius:7px; background:var(--hover); white-space:pre-wrap; font-size:11.5px; color:var(--dim); }
+  .ap { margin:0 0 16px; border:1px solid var(--acc); border-radius:12px; padding:12px 14px; display:grid; gap:9px; background:var(--card, transparent); }
+  .ap .h { font-weight:600; display:flex; align-items:center; gap:7px; }
+  .ap pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; color:var(--txt2); padding:7px 10px; border-radius:8px; background:var(--hover); }
+  .ap .row { display:flex; gap:8px; justify-content:flex-end; }
+  .ap .row button { padding:6px 14px; border-radius:8px; border:1px solid var(--btnline); background:var(--btn); }
+  .ap .row button.yes { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .err { color:#e5484d; font-size:12.5px; margin:0 0 14px; padding:8px 12px; border-radius:9px; background:rgba(229,72,77,.1); }
+  .typing { display:inline-flex; gap:4px; padding:6px 0 14px; } .typing i { width:6px; height:6px; border-radius:50%; background:var(--dim); animation:bl 1.2s infinite; } .typing i:nth-child(2) { animation-delay:.2s; } .typing i:nth-child(3) { animation-delay:.4s; }
+  @keyframes bl { 0%,80%,100% { opacity:.25; } 40% { opacity:1; } }
+  .empty { height:100%; display:grid; place-items:center; text-align:center; }
+  .empty .in { display:grid; gap:10px; justify-items:center; color:var(--txt2); max-width:360px; }
+  .empty .logo { width:46px; height:46px; border-radius:14px; display:grid; place-items:center; background:var(--ag); color:#fff; font-weight:700; font-size:20px; }
+  .empty h3 { font-size:16px; color:var(--txt); }
+  .empty p { font-size:12.5px; color:var(--dim); line-height:1.7; }
+  /* 输入框 */
+  .composer { padding:8px 24px 18px; }
+  .box { max-width:800px; margin:0 auto; border:1px solid var(--btnline); border-radius:16px; background:var(--card, var(--btn)); padding:10px 10px 8px 14px; display:grid; gap:6px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .box:focus-within { border-color:var(--acc); }
+  textarea { border:0; outline:0; background:none; resize:none; line-height:1.6; max-height:200px; padding:2px 0; }
+  .tools { display:flex; align-items:center; gap:6px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; max-width:60%; font-size:11.5px; color:var(--txt2); padding:4px 9px; border-radius:999px; border:1px solid var(--btnline); background:none; }
+  .chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chip:hover { border-color:var(--acc); color:var(--txt); }
+  .chip svg { width:13px; height:13px; }
+  .tools .sp { flex:1; }
+  .chip .cv { opacity:.6; }
+  #menu { -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); display:none; position:fixed; z-index:20; min-width:200px; max-width:320px; max-height:340px; overflow-y:auto; border:1px solid var(--btnline); background:var(--card, var(--bg)); border-radius:12px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.25); }
+  #col { -webkit-user-select:text; user-select:text; cursor:text; } /* 对话记录可以选中复制 */
+  #col :is(button, summary, a, .grp) { cursor:pointer; }
+  #menu.on { display:grid; }
+  #menu .cap { font-size:11px; color:var(--dim); padding:6px 10px 4px; }
+  #menu button { display:flex; align-items:center; gap:8px; text-align:left; border:0; background:none; padding:7px 10px; border-radius:8px; font-size:13px; }
+  #menu button:hover { background:var(--hover); }
+  #menu button .ck { width:14px; color:var(--acc); flex:none; }
+  #menu button small { color:var(--dim); margin-left:auto; padding-left:10px; }
+  .grp { display:flex; align-items:center; gap:6px; cursor:pointer; user-select:none; border-radius:7px; }
+  .grp:hover { color:var(--txt2); }
+  .grp svg { width:11px; height:11px; transition:transform .15s; transform:rotate(90deg); }
+  .grp.shut svg { transform:none; }
+  .grp .n { margin-left:auto; font-weight:500; letter-spacing:0; }
+  .grp .gname { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:0; font-size:12px; }
+  /* 项目分组：比普通分组更醒目（图标 + 深色字 + 计数徽标），组内会话缩进挂在一条竖线下 */
+  .grp .gi { width:15px; height:15px; color:var(--ag, var(--acc)); transform:none !important; transition:none; }
+  .grp.proj { color:var(--txt); font-size:12.5px; font-weight:600; padding:8px 8px; margin-top:6px; }
+  .grp.proj .gname { font-size:13px; }
+  .grp.proj:hover { background:var(--hover); color:var(--txt); }
+  .grp.proj .n { font-size:11px; color:var(--dim); background:var(--hover); border-radius:999px; padding:0 7px; line-height:18px; }
+  .grp.proj.has-cur .gname { color:var(--ag, var(--acc)); }
+  .gitems { margin-left:15px; padding-left:6px; border-left:1px solid var(--line); }
+  .more { font-size:12px; color:var(--dim); padding:5px 10px; border-radius:8px; cursor:pointer; user-select:none; }
+  .more:hover { background:var(--hover); color:var(--txt2); }
+  #pick .opt { display:flex; align-items:center; gap:9px; cursor:pointer; padding:6px 6px; border-radius:8px; font-size:12.5px; }
+  .seg { display:flex; gap:3px; padding:3px; border-radius:9px; background:var(--hover); margin-top:4px; }
+  .seg button { flex:1; border:0; background:none; border-radius:7px; padding:5px; font-size:12px; color:var(--txt2); }
+  .seg button.on { background:var(--active); color:var(--txt); font-weight:600; }
+  .kbd { font-size:11px; color:var(--dim); }
+  .send, .stop { width:32px; height:32px; border-radius:50%; border:0; display:grid; place-items:center; }
+  .send { background:var(--acc); color:#fff; } .send:disabled { opacity:.35; cursor:default; }
+  .stop { background:var(--txt); color:var(--bg); display:none; }
+  .running .stop { display:grid; }
+  .send svg, .stop svg { width:15px; height:15px; }
+</style></head>
+<body>
+<aside id="side">
+  <div class="side-top">
+    <div class="brand"><h2>本地 Agent</h2>
+      <button class="ib" id="refresh" title="刷新列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></button>
+      <button class="ib" id="gear" title="选择用哪几家"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+    </div>
+    <div class="agents" id="tabs">
+      <button data-k="codex" class="on"><i class="dot"></i>Codex</button><button data-k="agy"><i class="dot"></i>Antigravity</button><button data-k="zcode"><i class="dot"></i>ZCode</button>
+    </div>
+    <button class="primary" id="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>新对话</button>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="搜索会话标题或文件夹"></label>
+  </div>
+  <div id="pick"><div class="cap">使用哪几家</div>
+    <label data-k="codex"><input type="checkbox" data-k="codex"><i class="dot"></i>Codex</label>
+    <label data-k="agy"><input type="checkbox" data-k="agy"><i class="dot"></i>Antigravity</label>
+    <label data-k="zcode"><input type="checkbox" data-k="zcode"><i class="dot"></i>ZCode</label>
+    <div class="cap" style="padding-top:10px">左侧分组</div>
+    <div class="seg" id="gmode"><button data-g="project">按项目</button><button data-g="time">按时间</button></div>
+    <label class="opt"><input type="checkbox" id="autofold">打开对话时折叠其它项目</label>
+    <div class="hint">只启动勾上的。没勾的不会启动，也不读它的会话；取消勾选会关掉它的进程（手机远控在用时保留）。</div></div>
+  <div id="list"></div>
+</aside>
+<main id="main">
+  <div class="bar"><span class="badge" id="badge"><i class="dot"></i><b id="agname">Codex</b></span>
+    <div class="ttl"><h1 id="title">本地 Agent</h1><div class="cwd mono" id="cwd"></div></div>
+    <span class="state"><i class="live"></i>运行中</span>
+    <div id="quota" hidden><button class="qbtn" id="qbtn" title="额度"></button><div id="qpop"></div></div></div>
+  <div id="log"><div class="col" id="col"></div></div>
+  <div class="composer"><div class="box">
+    <textarea id="input" rows="1" placeholder="发消息…"></textarea>
+    <div class="tools">
+      <button class="chip" id="folder" title="新对话的工作文件夹"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="folderName">选择文件夹</span></button>
+      <span id="cfg" style="display:contents"></span>
+      <span class="sp"></span><span class="kbd">Enter 发送 · Shift+Enter 换行</span>
+      <button class="stop" id="stop" title="停止"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+      <button class="send" id="send" disabled title="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </div>
+  </div></div>
+</main>
+<div id="menu"></div>
+<script>
+  const $ = id => document.getElementById(id);
+  const NAMES = { codex: 'Codex', agy: 'Antigravity', zcode: 'ZCode' };
+  const ALL = ['codex', 'agy', 'zcode'];
+  // 要用哪几家：只存这个开关（本机 localStorage），不存会话内容
+  let enabled = (() => { try { const v = JSON.parse(localStorage.getItem('sessionAgents')); if (Array.isArray(v)) { const e = ALL.filter(k => v.includes(k)); if (e.length) return e; } } catch {} return [...ALL]; })();
+  let kind = enabled[0], threads = [], cur = null, turns = [], note = '', error = '', approvals = new Map(), newCwd = '', query = '';
+  let projects = new Map(), projSource = 'none', configOptions = [], codexModels = null, pickModel = '', pickEffort = '';
+  let gmode = localStorage.getItem('sessionGroup') === 'time' ? 'time' : 'project';
+  const shut = new Set((() => { try { return JSON.parse(localStorage.getItem('sessionShut')) || []; } catch { return []; } })());
+  let autoFold = localStorage.getItem('sessionAutoFold') !== '0'; // 打开某个项目里的对话时，把其它项目折起来
+  const LIMIT = 5, more = new Set(); // 每组先只显示最近 5 条，其余点「展开」再看（只存在内存里）
+  let groupKeyOf = new Map(); // 会话 ID → 它所在分组的 key（renderList 时算）
+  const fold = new Map(); // 对话里每个可折叠块的开合（按 data-key 记，重画后保持；换会话清空）
+  const LIST_SRC = new Set(['cli', 'vscode', 'exec', 'appServer']);
+  const EFF = { none: '不思考', minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '超高', ultra: 'Ultra', max: '最高' };
+  const call = (op, args) => api.invoke('local-agent', { kind, op, args });
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const ago = (sec, sh) => { if (!sec) return ''; const d = Date.now() / 1000 - sec; return d < 60 ? '刚刚' : d < 3600 ? Math.round(d / 60) + (sh ? ' 分' : ' 分钟前') : d < 86400 ? Math.round(d / 3600) + (sh ? ' 时' : ' 小时前') : d < 86400 * 30 ? Math.round(d / 86400) + (sh ? ' 天' : ' 天前') : new Date(sec * 1000).toLocaleDateString('zh-CN'); };
+  const base = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+  const titleOf = t => t?.name || t?.preview || '（无标题）';
+  const ICON_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>';
+
+  // ---- 列表：打开页面时把勾上的几家一起读（Codex 冷启动慢，提前热起来）；只存在内存里 ----
+  const lists = {}, pending = {};
+  function fetchList(k) {
+    if (!pending[k]) pending[k] = api.invoke('local-agent', { kind: k, op: 'list' }).then(r => { lists[k] = r; return r; }).finally(() => { pending[k] = null; if (k === kind) $('refresh').classList.remove('spin'); });
+    return pending[k];
+  }
+  function showList(r) {
+    if (!r?.ok) { threads = []; $('list').innerHTML = '<div class="hint">' + esc(r?.error || '读不到会话') + '</div>'; return; }
+    const seen = new Set(); threads = (r.result.threads || []).filter(t => t?.id && !seen.has(t.id) && seen.add(t.id)); projects = new Map((r.result.projects || []).map(p => [p.id, p.name])); projSource = r.result.projectsSource || 'none'; renderList();
+  }
+  async function loadList(fresh = true) {
+    const k = kind;
+    if (lists[k]) showList(lists[k]);
+    else $('list').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="hint">正在读取 ' + NAMES[k] + ' 的会话…' + (k === 'codex' ? '<br>Codex 第一次启动要等半分钟左右' : '') + '</div>';
+    if (!fresh && lists[k]) return;
+    $('refresh').classList.add('spin');
+    const r = await fetchList(k);
+    if (kind === k) showList(r);
+  }
+  function groupOf(sec) {
+    const d = new Date(sec * 1000), now = new Date(), day = 86400000;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (d >= start) return '今天'; if (d >= start - day) return '昨天'; if (d >= start - 6 * day) return '7 天内'; if (d >= start - 29 * day) return '30 天内'; return '更早';
+  }
+  const CHEV_S = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>';
+  // 分组：按项目（桌面版里建的项目；没有项目信息时按工作文件夹），或者按时间
+  const PINNED_ID = '01984de2-8f74-7c91-a3b2-5c5e937cf318'; // Codex 内置「Pinned」分组
+  function projectGroups(list) {
+    const pinned = [], groups = new Map(), rest = [];
+    for (const t of list) {
+      if (t.section?.id === PINNED_ID || t.section?.id === 'zcode:pinned') { pinned.push(t); continue; }
+      let key = '', name = '';
+      if (t.section?.id) { key = 's:' + t.section.id; name = t.section.name || '分组'; } // Codex 桌面版里自己建的分组
+      else if (t.project && projects.has(t.project)) { key = 'p:' + t.project; name = projects.get(t.project); }
+      else if (projSource === 'none' && t.cwd && !/[\\/]Documents[\\/]Codex[\\/]/i.test(t.cwd)) { key = 'd:' + t.cwd.toLowerCase(); name = base(t.cwd); }
+      if (!key) { rest.push(t); continue; }
+      if (!groups.has(key)) groups.set(key, { key, name, items: [] });
+      groups.get(key).items.push(t);
+    }
+    const out = [];
+    if (pinned.length) out.push({ key: 'pinned', name: '置顶', items: pinned });
+    out.push(...groups.values()); // 列表本来就按最近更新排，组的顺序 = 组里最近一条的顺序
+    if (rest.length) out.push({ key: 'rest', name: kind === 'codex' ? '对话（无项目）' : '其它', items: rest });
+    return out;
+  }
+  function timeGroups(list) { const m = new Map(); for (const t of list) { const g = groupOf(t.updatedAt || 0); if (!m.has(g)) m.set(g, { key: 't:' + g, name: g, items: [] }); m.get(g).items.push(t); } return [...m.values()]; }
+  const ICON_FOLDER = '<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const ICON_PIN = '<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/></svg>';
+  const shortTime = sec => { if (!sec) return ''; const d = new Date(sec * 1000), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  function threadRow(t, dupTitle) {
+    const meta = gmode === 'time' ? `<div class="m"><span class="f">${esc(projects.get(t.project) || base(t.cwd))}</span><span>${esc(ago(t.updatedAt))}</span></div>` : '';
+    // 同一组里标题一样的（多半是分叉出来的），加上创建时间好区分
+    const when = dupTitle ? `<em title="创建于 ${esc(shortTime(t.createdAt || t.updatedAt))}">${esc(shortTime(t.createdAt || t.updatedAt))}</em>` : gmode === 'time' ? '' : `<em>${esc(ago(t.updatedAt, true))}</em>`;
+    return `<div class="th${t.id === cur?.id ? ' on item active' : ''}" data-id="${esc(t.id)}" data-k="${kind}" title="${esc(titleOf(t))}"><div class="t">${t.running ? '<i class="live"></i>' : ''}<span class="name">${esc(titleOf(t))}</span>${when}</div>${meta}</div>`;
+  }
+  function renderList() {
+    const q = query.trim().toLowerCase();
+    const shown = q ? threads.filter(t => (titleOf(t) + ' ' + (t.cwd || '') + ' ' + (projects.get(t.project) || '')).toLowerCase().includes(q)) : threads;
+    if (!shown.length) { $('list').innerHTML = `<div class="hint">${q ? '没有匹配的会话' : '还没有会话，点「新对话」开始'}</div>`; return; }
+    const groups = gmode === 'time' ? timeGroups(shown) : projectGroups(shown);
+    groupKeyOf = new Map();
+    let h = '';
+    for (const g of groups) {
+      const sk = kind + '|' + g.key, hasCur = g.items.some(t => t.id === cur?.id), closed = !q && shut.has(sk) && !hasCur;
+      const isProj = gmode === 'project' && /^[spd]:/.test(g.key), isPin = g.key === 'pinned';
+      for (const t of g.items) groupKeyOf.set(t.id, sk);
+      h += `<div class="grp${closed ? ' shut' : ''}${isProj || isPin ? ' proj' : ''}${hasCur ? ' has-cur' : ''}" data-g="${esc(sk)}" data-k="${kind}" title="${esc(g.name)}${closed ? '（点开）' : ''}">${CHEV_S}${isProj ? ICON_FOLDER : isPin ? ICON_PIN : ''}<span class="gname">${esc(g.name)}</span><span class="n">${g.items.length}</span></div>`;
+      if (closed) continue;
+      const counts = new Map(); for (const t of g.items) counts.set(titleOf(t), (counts.get(titleOf(t)) || 0) + 1);
+      const all = q || more.has(sk) || g.items.length <= LIMIT + 1; // 只多 1 条就不折了
+      const visible = all ? g.items : g.items.filter((t, i) => i < LIMIT || t.id === cur?.id);
+      let body = visible.map(t => threadRow(t, counts.get(titleOf(t)) > 1)).join('');
+      if (!all) body += `<div class="more" data-more="${esc(sk)}">展开其余 ${g.items.length - visible.length} 条</div>`;
+      else if (!q && more.has(sk)) body += `<div class="more" data-less="${esc(sk)}">收起</div>`;
+      h += isProj ? `<div class="gitems">${body}</div>` : body;
+    }
+    $('list').innerHTML = h;
+    for (const el of $('list').querySelectorAll('.th')) el.onclick = () => openFromList(threads.find(t => t.id === el.dataset.id));
+    for (const el of $('list').querySelectorAll('.grp')) el.onclick = () => { const k = el.dataset.g; shut.has(k) ? shut.delete(k) : shut.add(k); saveShut(); renderList(); };
+    for (const el of $('list').querySelectorAll('.more')) el.onclick = () => { if (el.dataset.more) more.add(el.dataset.more); else more.delete(el.dataset.less); renderList(); };
+  }
+  function saveShut() { localStorage.setItem('sessionShut', JSON.stringify([...shut].slice(-200))); }
+  // 从左栏点开：按项目分组时，把其它项目折起来（置顶和「无项目」不动），自己这组展开
+  function openFromList(t) {
+    if (!t) return;
+    const own = groupKeyOf.get(t.id);
+    if (autoFold && gmode === 'project' && !query.trim() && own) {
+      for (const el of $('list').querySelectorAll('.grp.proj')) { const k = el.dataset.g; if (k !== own && !k.endsWith('|pinned')) shut.add(k); }
+      shut.delete(own); saveShut();
+    }
+    open(t);
+  }
+  async function open(t) {
+    if (!t) return;
+    cur = t; turns = []; note = ''; error = ''; approvals.clear(); fold.clear(); configOptions = []; pickModel = ''; pickEffort = ''; renderList(); renderHead();
+    $('col').innerHTML = '<div class="skel" style="height:60px"></div><div class="skel" style="height:90px;width:70%"></div>';
+    const r = await call('open', { id: t.id });
+    if (cur !== t) return;
+    if (!r?.ok) error = r?.error || '打开失败';
+    else { turns = r.result.turns || []; note = r.result.note || ''; configOptions = r.result.configOptions || []; if (r.result.thread) Object.assign(cur, r.result.thread); }
+    render(true);
+  }
+  function renderHead() {
+    document.body.dataset.k = kind;
+    $('badge').dataset.k = kind; $('agname').textContent = NAMES[kind];
+    $('title').textContent = cur ? titleOf(cur) : '新对话';
+    const cwd = cur?.cwd || newCwd || (kind === 'codex' && !cur ? 'Codex 会在「无项目」文件夹里新建' : '');
+    $('cwd').textContent = cwd; $('cwd').title = cwd;
+    $('main').classList.toggle('running', !!cur?.running);
+    $('folder').style.display = cur ? 'none' : '';
+    $('folderName').textContent = newCwd ? base(newCwd) : (kind === 'codex' ? '文件夹（可不选）' : '选择文件夹');
+    renderCfg();
+    $('input').placeholder = cur ? `接着和 ${NAMES[kind]} 聊…` : `给 ${NAMES[kind]} 开个新对话…`;
+  }
+  // ---- 消息：Markdown 交给 md.js（全部先转义），标题 / 列表 / 表格 / 代码块各自排版 ----
+  const md = text => window.MD ? MD.render(text) : `<p>${esc(text)}</p>`;
+  function stepHtml(it) {
+    const st = it.status === 'failed' || it.status === 'declined' || (Number.isInteger(it.exitCode) && it.exitCode !== 0) ? '<span class="bad">失败</span>' : '';
+    switch (it.kind) {
+      case 'command': return `<div class="step"><div class="h"><b>运行</b><span class="mono">${esc(it.command)}</span>${st}</div>${it.output ? `<pre class="mono">${esc(String(it.output).slice(-1200))}</pre>` : ''}</div>`;
+      case 'fileChange': return `<div class="step"><div class="h"><b>改动</b><span class="mono">${(it.files || []).map(f => { const p = f.path || f; return `<span class="fref" title="点击预览 ${esc(p)}" data-path="${esc(p)}">${esc(base(p))}</span>`; }).join('、')}</span>${st}</div></div>`;
+      case 'tool': return `<div class="step"><div class="h"><b>${esc(it.name)}</b><span>${esc(it.summary || '')}</span>${st}</div></div>`;
+      default:
+        if (it.type === 'plan' && it.summary) return `<div class="step"><div class="h"><b>计划</b></div><div class="md">${md(it.summary)}</div></div>`;
+        return it.summary ? `<div class="step"><div class="h"><b>${esc(it.type || '其它')}</b><span>${esc(it.summary)}</span></div></div>` : '';
+    }
+  }
+  const isText = it => it.kind === 'user' || it.kind === 'agent' || it.kind === 'reasoning';
+  // Codex 桌面版把「批注」拼进用户消息：# Response annotations: …<response-annotations>[JSON]</response-annotations> ## My request: 原话
+  // 拆开：只显示原话，批注收成「N 条注释」
+  function splitAnno(text) {
+    const s = String(text || '');
+    const m = /#\s*Response annotations:[\s\S]*?<response-annotations>\s*([\s\S]*?)\s*<\/response-annotations>\s*(?:#+\s*My request:\s*)?/i.exec(s);
+    if (!m) return null;
+    let list = [];
+    try { const j = JSON.parse(m[1]); if (Array.isArray(j)) list = j; } catch { return null; }
+    const notes = list.map(x => ({ text: typeof x?.text === 'string' ? x.text : '', note: typeof x?.annotation === 'string' ? x.annotation : (typeof x?.comment === 'string' ? x.comment : '') })).filter(x => x.text || x.note);
+    return { text: (s.slice(0, m.index) + s.slice(m.index + m[0].length)).trim(), notes };
+  }
+  function userHtml(text) {
+    const a = splitAnno(text);
+    if (!a) return `<div class="msg me"><div class="b">${esc(text)}</div></div>`;
+    const chip = a.notes.length ? `<details class="anno"><summary>💬 ${a.notes.length} 条注释</summary><div class="anno-body">${a.notes.map(n => `<div class="anno-it">${n.text ? `<q>${esc(n.text)}</q>` : ''}${n.note ? `<div>${esc(n.note)}</div>` : ''}</div>`).join('')}</div></details>` : '';
+    return `<div class="msg me">${chip}${a.text ? `<div class="b">${esc(a.text)}</div>` : ''}</div>`;
+  }
+  // 回复里的本地图片：读一次缓存起来（data: 地址），换掉占位
+  const imgCache = new Map();
+  async function loadImages() {
+    for (const el of $('col').querySelectorAll('.mdimg[data-img]')) {
+      const src = el.dataset.img;
+      if (!imgCache.has(src)) imgCache.set(src, call('image', { path: src }).then(r => r?.ok ? r.result.url : '').catch(() => ''));
+      const url = await imgCache.get(src);
+      if (!url || !el.isConnected) continue;
+      const img = document.createElement('img'); img.className = 'mdpic'; img.src = url; img.alt = el.textContent; img.title = src; img.dataset.path = src;
+      el.replaceWith(img);
+    }
+  }
+  // 一串条目按顺序画出来：用户消息、回复、思考、连续的执行步骤合成一组
+  function itemsHtml(items, tid, live) {
+    let h = '', steps = [], n = 0;
+    const flush = () => {
+      if (!steps.length) return;
+      const body = steps.map(stepHtml).join('');
+      if (body) h += `<details data-key="${esc(tid)}:s${n}"${live ? ' open' : ''}><summary>${ICON_CHEV}执行了 ${steps.length} 步</summary><div class="steps-body">${body}</div></details>`;
+      n++; steps = [];
+    };
+    for (const it of items) {
+      if (it.kind === 'user') { flush(); h += userHtml(it.text); }
+      else if (it.kind === 'agent') { flush(); if (it.text) h += `<div class="msg ai md">${md(it.text)}</div>`; }
+      else if (it.kind === 'reasoning') { flush(); if (it.text) h += `<details data-key="${esc(tid)}:r:${esc(it.id)}"><summary>${ICON_CHEV}思考</summary><div class="think-body md">${md(it.text)}</div></details>`; }
+      else steps.push(it);
+    }
+    flush();
+    return h;
+  }
+  function spanText(t) {
+    let a = t.startedAt, b = t.completedAt;
+    if (!a || !b || b < a) return '';
+    if (a > 1e12) { a /= 1000; b /= 1000; } // 有的给毫秒
+    const s = Math.round(b - a);
+    return s < 60 ? `${Math.max(1, s)} 秒` : s < 3600 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${Math.floor(s / 3600)} 小时 ${Math.round((s % 3600) / 60)} 分`;
+  }
+  function procLabel(items, t) {
+    const c = items.filter(x => x.kind === 'command').length, f = items.reduce((n, x) => n + (x.kind === 'fileChange' ? Math.max(1, (x.files || []).length) : 0), 0);
+    const tools = items.filter(x => x.kind === 'tool').length, says = items.filter(x => x.kind === 'agent' && x.text).length;
+    const parts = [];
+    if (c) parts.push(`运行 ${c} 条命令`); if (f) parts.push(`改动 ${f} 个文件`); if (tools) parts.push(`调用 ${tools} 次工具`);
+    if (!parts.length && says) parts.push(`${says} 条过程消息`);
+    const span = spanText(t);
+    const head = span ? `已处理 ${span}` : (items.every(x => x.kind === 'reasoning') ? '思考过程' : '处理过程');
+    return [head, ...parts].join(' · ');
+  }
+  // 同一回合里去重：同 ID 只留一条；本地先放上去的用户消息（u-local）等真的那条到了就不要了
+  function cleanItems(items) {
+    const seen = new Map();
+    for (const it of items || []) { if (!it) continue; if (it.id && seen.has(it.id)) Object.assign(seen.get(it.id), it); else seen.set(it.id || Symbol(), { ...it }); }
+    const list = [...seen.values()];
+    const users = list.filter(x => x.kind === 'user' && x.id !== 'u-local').map(x => (x.text || '').trim());
+    return list.filter(x => !(x.id === 'u-local' && users.includes((x.text || '').trim())));
+  }
+  // 进行中的回合全部展开实时显示；完成后只留用户消息和最后的回复，中间过程（思考、命令、过程中说的话）折成一行，点开看
+  function turnHtml(t, last) {
+    const items = cleanItems(t.items), live = last && cur?.running;
+    let h = '';
+    if (live) h = itemsHtml(items, t.id, true);
+    else {
+      let lead = 0; while (lead < items.length && items[lead].kind === 'user') lead++;
+      let fi = -1; for (let i = items.length - 1; i >= lead; i--) if (items[i].kind === 'agent' && (items[i].text || '').trim()) { fi = i; break; }
+      const proc = items.slice(lead, fi >= 0 ? fi : items.length).concat(fi >= 0 ? items.slice(fi + 1) : []);
+      h = itemsHtml(items.slice(0, lead), t.id, false);
+      const visible = proc.filter(x => !isText(x) || (x.text || '').trim());
+      if (visible.length) h += `<details class="proc" data-key="${esc(t.id)}:proc"><summary>${ICON_CHEV}${esc(procLabel(visible, t))}</summary><div class="proc-body">${itemsHtml(visible, t.id, false)}</div></details>`;
+      if (fi >= 0) h += `<div class="msg ai md">${md(items[fi].text)}</div>`;
+    }
+    if (t.error && !(t.items || []).some(it => typeof it.text === 'string' && it.text.startsWith('出错了：'))) h += `<div class="err">${esc(t.error)}</div>`; // 桥已经把错误放成一条回复的，不再重复显示
+    return h;
+  }
+  // 正在选中对话里的文字时先不重画（重画会把选区清掉），选区取消后再补画
+  let held = false;
+  const selecting = () => { const sel = getSelection(); return !!sel && !sel.isCollapsed && $('col').contains(sel.anchorNode); };
+  document.addEventListener('selectionchange', () => { if (held && !selecting()) { held = false; render(); } });
+  function render(toBottom) {
+    if (!toBottom && selecting()) { held = true; return; }
+    held = false;
+    const log = $('log'), near = toBottom || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    for (const d of $('col').querySelectorAll('details[data-key]')) fold.set(d.dataset.key, d.open);
+    let h = note ? `<div class="note">ⓘ <span>${esc(note)}</span></div>` : '';
+    if (error) h += `<div class="err">${esc(error)}</div>`;
+    turns.forEach((t, i) => { h += turnHtml(t, i === turns.length - 1); });
+    for (const a of approvals.values()) h += `<div class="ap"><div class="h"><i class="dot"></i>${esc(NAMES[kind])} 请求批准</div>${a.reason ? `<div>${esc(a.reason)}</div>` : ''}${a.command ? `<pre class="mono">${esc(a.command)}</pre>` : ''}${a.files ? `<pre class="mono">${esc([].concat(a.files).map(f => f.path || f).join('\n'))}</pre>` : ''}<div class="row"><button data-r="${esc(a.requestId)}" data-d="decline">拒绝</button>${a.canAccept === false ? '' : `<button class="yes" data-r="${esc(a.requestId)}" data-d="accept">允许一次</button>`}</div></div>`;
+    if (cur?.running && !approvals.size) h += '<div class="typing"><i></i><i></i><i></i></div>';
+    if (!h) h = emptyHtml();
+    $('col').innerHTML = h; $('col').style.height = h.startsWith('<div class="empty') ? '100%' : '';
+    for (const d of $('col').querySelectorAll('details[data-key]')) if (fold.has(d.dataset.key)) d.open = fold.get(d.dataset.key);
+    if (window.__viewer) window.__viewer.markCodeChips($('col'));
+    loadImages();
+    for (const b of $('col').querySelectorAll('.ap button')) b.onclick = async () => { const r = await call('answer', { requestId: b.dataset.r, decision: b.dataset.d }); if (r?.ok || r?.code === 'gone') approvals.delete(b.dataset.r); if (!r?.ok && r?.code !== 'gone') error = r?.error || ''; render(); };
+    renderHead();
+    if (near) log.scrollTop = log.scrollHeight;
+  }
+  function emptyHtml() {
+    if (cur) return '<div class="hint">这个会话里还没有消息</div>';
+    return `<div class="empty"><div class="in"><div class="logo">${NAMES[kind][0]}</div><h3>${cur === null && !newCwd && !$('input').value ? '和 ' + NAMES[kind] + ' 聊' : '新对话'}</h3><p>左边选一个会话接着聊，或直接在下面输入开个新对话。${kind === 'codex' ? '' : '<br>' + NAMES[kind] + ' 的新对话要先选一个工作文件夹。'}</p></div></div>`;
+  }
+  // ---- 实时事件：只处理当前这家、当前这个会话的 ----
+  function turnOf(id) { let t = turns.find(x => x.id === id); if (!t) { t = { id, items: [] }; turns.push(t); } return t; }
+  function upsert(t, item) { const i = t.items.findIndex(x => x.id === item.id); if (i >= 0) t.items[i] = { ...t.items[i], ...item }; else t.items.push(item); }
+  let raf = 0; const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
+  let sendingNew = false, earlyEvents = [];
+  function applyThreadEvent(e) {
+    const d = e.data || {};
+    switch (e.type) {
+      case 'turn.started': { cur.running = true; const loc = turns.find(x => x.id === 'local'); if (loc && e.turnId && !turns.some(x => x.id === e.turnId)) loc.id = e.turnId; else turnOf(e.turnId); return true; }
+      case 'turn.completed': cur.running = false; if (d.error) turnOf(e.turnId).error = d.error; renderList(); return true;
+      case 'item.started': case 'item.completed': if (d.item) upsert(turnOf(e.turnId), d.item); return true;
+      case 'item.delta': { const t = turnOf(e.turnId); const it = t.items.find(x => x.id === d.itemId); if (it) it.text = (it.text || '') + d.text; else t.items.push({ id: d.itemId, kind: d.kind, text: d.text }); return true; }
+      case 'approval.request': approvals.set(d.requestId, d); return true;
+      case 'approval.resolved': approvals.delete(d.requestId); return true;
+      case 'config.updated': configOptions = d.configOptions || configOptions; renderCfg(); return false;
+      default: return false;
+    }
+  }
+  api.on('local-agent-event', e => {
+    if (e.kind !== kind) return;
+    if (e.type === 'thread.updated' && e.data?.thread) {
+      const t = threads.find(x => x.id === e.threadId), n = e.data.thread;
+      if (t) Object.assign(t, n);
+      // 列表里没有的：只收真正的新会话（有标题、没归档；Codex 只收列表本来就列的来源，子代理等内部会话不进来）
+      else if (n.id === e.threadId && (n.name || n.preview) && !n.archived && (kind !== 'codex' || LIST_SRC.has(n.source))) threads.unshift({ ...n, kind });
+      else return;
+      renderList();
+    }
+    if (!cur) { if (sendingNew && earlyEvents.length < 400) earlyEvents.push(e); return; }
+    if (e.threadId !== cur.id) return;
+    if (applyThreadEvent(e)) later();
+  });
+  async function send() {
+    const text = $('input').value.trim(); if (!text) return;
+    if (!cur && kind !== 'codex' && !newCwd) { if (!(await pickFolder())) { error = NAMES[kind] + ' 的新对话要先选一个工作文件夹'; render(); return; } }
+    $('input').value = ''; grow(); syncSend(); error = '';
+    const mm = kind === 'codex' ? { ...(pickModel ? { model: pickModel } : {}), ...(pickEffort ? { effort: pickEffort } : {}) } : {};
+    const wasNew = !cur, prevRunning = !!cur?.running;
+    if (wasNew) { sendingNew = true; earlyEvents = []; } else { cur.running = true; render(true); }
+    const r = await call('send', cur ? { id: cur.id, text, ...mm } : { text, cwd: newCwd, ...mm });
+    sendingNew = false;
+    if (!r?.ok) { earlyEvents = []; if (cur) cur.running = prevRunning; error = r?.error || '发送失败'; $('input').value = text; syncSend(); render(); return; }
+    if (wasNew) {
+      const id = r.result.id;
+      cur = threads.find(x => x.id === id) || { id, name: text.slice(0, 40), cwd: newCwd, kind, running: true };
+      cur.running = true;
+      turns = [{ id: r.result.turnId || 'local', items: [{ id: 'u-local', kind: 'user', text }] }];
+      const buf = earlyEvents; earlyEvents = [];
+      for (const ev of buf) if (ev.threadId === id) applyThreadEvent(ev);
+      delete lists[kind];
+      loadList().then(() => { const found = cur && threads.find(x => x.id === cur.id); if (found) { found.running = cur.running; cur = found; renderList(); renderHead(); } });
+      renderList();
+    }
+    if (kind === 'codex' && cur) { if (pickModel) cur.model = pickModel; if (pickEffort) cur.effort = pickEffort; }
+    render(true);
+  }
+  async function pickFolder() { const d = await api.invoke('pick-dir'); const p = typeof d === 'string' ? d : (d?.path || ''); if (p) newCwd = p; renderHead(); return !!p; }
+  function grow() { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(200, i.scrollHeight) + 'px'; }
+  function syncSend() { $('send').disabled = !$('input').value.trim(); }
+  $('input').oninput = () => { grow(); syncSend(); };
+  $('input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
+  $('send').onclick = send;
+  $('stop').onclick = async () => { if (cur) { const r = await call('cancel', { id: cur.id }); if (!r?.ok) { error = r?.error || ''; render(); } } };
+  $('refresh').onclick = () => loadList(true);
+  $('folder').onclick = () => pickFolder();
+  $('q').oninput = e => { query = e.target.value; renderList(); };
+  function reset() { cur = null; turns = []; note = ''; error = ''; approvals.clear(); newCwd = ''; configOptions = []; pickModel = ''; pickEffort = ''; }
+  $('new').onclick = () => { reset(); renderList(); render(true); $('input').focus(); };
+  // ---- 模型 / 思考强度 ----
+  // Codex：model/list 给全部模型，选好的随下一条消息生效；Antigravity / ZCode：会话自己的设置项，选了立即改（新对话要等发出第一条后才有）
+  async function loadCodexModels() { if (codexModels) return; const r = await api.invoke('local-agent', { kind: 'codex', op: 'models' }); if (r?.ok) { codexModels = r.result.models; if (kind === 'codex') renderCfg(); } }
+  const CARET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';
+  function chips() {
+    if (kind === 'codex') {
+      if (!codexModels?.length) return [];
+      const curModel = pickModel || cur?.model || (codexModels.find(m => m.isDefault) || codexModels[0]).value;
+      const m = codexModels.find(x => x.value === curModel) || { value: curModel, name: curModel, efforts: [] };
+      const effort = pickEffort || cur?.effort || m.defaultEffort || '';
+      const out = [{ id: 'model', label: m.name, cap: '模型（下一条消息起生效）', value: curModel, options: codexModels.map(x => ({ value: x.value, name: x.name, note: x.isDefault ? '默认' : '' })) }];
+      if (m.efforts.length) out.push({ id: 'effort', label: '思考 ' + (EFF[effort] || effort || '默认'), cap: '思考强度', value: effort, options: m.efforts.map(e => ({ value: e, name: EFF[e] || e })) });
+      return out;
+    }
+    return configOptions.filter(c => c.options.length > 1).map(c => { const o = c.options.find(v => v.value === c.currentValue); return { id: c.id, label: (c.category === 'thought_level' ? '思考 ' : '') + (o?.name || c.currentValue || c.name), cap: c.name, value: c.currentValue, options: c.options }; });
+  }
+  function renderCfg() {
+    const cs = chips();
+    $('cfg').innerHTML = cs.map(c => `<button class="chip" data-c="${esc(c.id)}" title="${esc(c.cap)}"><span>${esc(c.label)}</span><span class="cv">${CARET}</span></button>`).join('');
+    for (const b of $('cfg').querySelectorAll('.chip')) b.onclick = e => { e.stopPropagation(); openMenu(b, cs.find(c => c.id === b.dataset.c)); };
+  }
+  function openMenu(anchor, c) {
+    const m = $('menu');
+    m.innerHTML = `<div class="cap">${esc(c.cap)}</div>` + c.options.map(o => `<button data-v="${esc(o.value)}"><span class="ck">${o.value === c.value ? '✓' : ''}</span><span>${esc(o.name)}</span>${o.note ? `<small>${esc(o.note)}</small>` : ''}</button>`).join('');
+    m.classList.add('on');
+    const r = anchor.getBoundingClientRect(), h = m.offsetHeight;
+    m.style.left = Math.min(r.left, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = Math.max(8, r.top - h - 6) + 'px';
+    for (const b of m.querySelectorAll('button')) b.onclick = () => { m.classList.remove('on'); choose(c.id, b.dataset.v); };
+  }
+  async function choose(id, v) {
+    if (kind === 'codex') {
+      if (id === 'model') { pickModel = v; const mm = codexModels.find(x => x.value === v); if (mm && pickEffort && !mm.efforts.includes(pickEffort)) pickEffort = ''; }
+      else pickEffort = v;
+      renderCfg(); return;
+    }
+    if (!cur) return;
+    const k = kind, id0 = cur.id;
+    const r = await call('setConfig', { id: id0, configId: id, value: v });
+    if (k !== kind || cur?.id !== id0) return;
+    if (!r?.ok) { error = r?.error || '切换失败'; render(); return; }
+    configOptions = r.result.configOptions; renderCfg();
+  }
+  document.addEventListener('click', e => { if (!$('menu').contains(e.target)) $('menu').classList.remove('on'); });
+  // 对话区右键：有选中文字 → 「复制」/「全选这条」
+  $('col').addEventListener('contextmenu', e => {
+    const text = String(getSelection() || '');
+    const msg = e.target.closest('.msg');
+    if (!text && !msg) return;
+    e.preventDefault();
+    const m = $('menu');
+    m.innerHTML = (text ? '<button data-a="copy"><span class="ck"></span><span>复制</span></button>' : '') + (msg ? '<button data-a="msg"><span class="ck"></span><span>复制这条消息</span></button>' : '');
+    m.classList.add('on');
+    m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px';
+    for (const b of m.querySelectorAll('button')) b.onclick = () => { m.classList.remove('on'); api.send('copy', b.dataset.a === 'copy' ? text : msg.innerText.trim()); };
+  });
+  // 对话里的点击：代码块「复制」、链接交给系统浏览器、图片点开放缩查看器、文件名/引用点开即时预览
+  const viewer = window.__viewer = window.HarkMediaViewer ? HarkMediaViewer.install({ document }) : null;
+  const sysOpen = p => api.invoke('file-open', { path: p, cwd: cur?.cwd || newCwd || '' });
+  const copyText = t => api.send('copy', t);
+  async function previewLocal(rawPath) {
+    const r = await api.invoke('file-preview', { path: rawPath, cwd: cur?.cwd || newCwd || '' });
+    if (!r?.ok) { api.send('copy', String(rawPath || '').replace(/[#:]L?\d+(?:[-:]\d+)?$/, '')); error = (r?.error || '无法直接打开预览') + '（已复制路径）'; render(); return; }
+    const d = r.result;
+    if (!viewer) return;
+    if (d.kind === 'image') viewer.openImage({ src: d.dataUrl, title: d.name, path: d.path, onOpenFile: sysOpen, onCopyPath: copyText });
+    else viewer.openText({ title: d.name, path: d.path, text: d.text, line: d.line, truncated: d.truncated, onOpenFile: sysOpen, onCopyPath: copyText, onCopyText: copyText });
+  }
+  $('col').addEventListener('click', e => {
+    const sel = getSelection();
+    if (sel && !sel.isCollapsed) return;
+    const cp = e.target.closest('.cb-copy');
+    if (cp) { api.send('copy', cp.closest('.cb').querySelector('code').innerText); cp.textContent = '已复制'; setTimeout(() => { cp.textContent = '复制'; }, 1200); return; }
+    const a = e.target.closest('a[href]');
+    if (a) { e.preventDefault(); if (/^(https?:|mailto:)/i.test(a.getAttribute('href'))) window.open(a.getAttribute('href')); return; }
+    const pic = e.target.closest('img.mdpic');
+    if (pic && viewer) { viewer.openImage({ src: pic.src, title: pic.alt || base(pic.dataset.path), path: pic.dataset.path || '', onOpenFile: sysOpen, onCopyPath: copyText }); return; }
+    const f = e.target.closest('.fref');
+    if (f) { previewLocal(f.dataset.path); return; }
+    const chip = e.target.closest('code.ht-file-chip');
+    if (chip) { previewLocal(chip.textContent.trim()); }
+  });
+
+  // ---- 额度（Codex：5 小时 / 每周；Antigravity：各模型）。只在打开这一页时读，5 分钟刷新一次，回合结束后也刷新 ----
+  const quota = {}, qPending = {};
+  const ICON_RE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg>';
+  const lvl = n => n < 20 ? 'low' : n < 50 ? 'mid' : '';
+  function resetText(sec) {
+    if (!sec) return '';
+    const d = new Date(sec * 1000), now = new Date(), p = n => String(n).padStart(2, '0'), hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+    const day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    return (day <= 0 ? '今天 ' : day === 1 ? '明天 ' : `${d.getMonth() + 1}月${d.getDate()}日 `) + hm + ' 重置';
+  }
+  function loadQuota(k = kind, force) {
+    if (k === 'zcode') return;
+    const q = quota[k];
+    if (!force && q && Date.now() - q.at < 60000) return renderQuota();
+    if (!qPending[k]) qPending[k] = api.invoke('local-agent', { kind: k, op: 'quota' }).then(r => { quota[k] = { r, at: Date.now() }; }).finally(() => { qPending[k] = null; if (k === kind) renderQuota(); });
+  }
+  function renderQuota() {
+    const box = $('quota');
+    if (kind === 'zcode') { box.hidden = true; return; }
+    const q = quota[kind]; box.hidden = !q;
+    if (!q) return;
+    const r = q.r, items = r?.ok ? (r.result.items || []) : [];
+    const btn = $('qbtn');
+    btn.classList.toggle('err', !items.length);
+    // 胶囊里放两项：Antigravity 固定看 Gemini 4 Hydrogen / Gemini 4 Argon（找不到就退回最紧的两项），Codex 就是 5 小时 / 每周
+    let pin = items;
+    if (kind === 'agy') { const f = re => items.find(i => re.test(i.label)); const h = f(/^Gemini 4 Hydrogen/i), a = f(/^Gemini 4 Argon/i); if (h || a) pin = [h, a].filter(Boolean).map(i => ({ ...i, label: i.label.replace(/^Gemini\s+/i, '') })); }
+    btn.innerHTML = items.length ? pin.slice(0, 2).map(i => `<span class="qi"><b>${esc(i.label)}</b><i class="qbar"><s class="${lvl(i.left)}" style="width:${i.left}%"></s></i><em>${i.left}%</em></span>`).join('') : '<span class="qi">额度读不到</span>';
+    const head = `<div class="qh">${esc(NAMES[kind])} 剩余额度${r?.ok && r.result.plan ? ' · ' + esc(r.result.plan) : ''}<span>${q.at ? new Date(q.at).toTimeString().slice(0, 5) + ' 更新' : ''}</span><button class="ib" id="qre" title="刷新额度">${ICON_RE}</button></div>`;
+    const rows = items.map(i => `<div class="qrow"><b>${esc(i.label)}</b><em>剩 ${i.left}%</em><i class="qbar"><s class="${lvl(i.left)}" style="width:${i.left}%"></s></i>${i.resetsAt ? `<small>${esc(resetText(i.resetsAt))}</small>` : ''}</div>`).join('');
+    const tip = !r?.ok ? `<div class="hint">${esc(r?.error || '读不到额度')}</div>` : r.result.stale ? '<div class="hint">来自最近一次对话的记录，发一条消息后会更新。</div>' : '';
+    $('qpop').innerHTML = head + rows + tip;
+  }
+  $('qbtn').onclick = e => { e.stopPropagation(); $('quota').classList.toggle('on'); };
+  $('qpop').onclick = e => { e.stopPropagation(); if (e.target.closest('#qre')) { $('qre').classList.add('spin'); loadQuota(kind, true); } };
+  document.addEventListener('click', () => $('quota').classList.remove('on'));
+  setInterval(() => { if (!document.hidden && started) loadQuota(kind, true); }, 5 * 60000);
+  api.on('local-agent-event', e => { if (e.type === 'turn.completed') setTimeout(() => loadQuota(e.kind, true), 1500); });
+
+  // ---- 用哪几家 ----
+  function applyEnabled() {
+    for (const b of $('tabs').querySelectorAll('button')) { b.hidden = !enabled.includes(b.dataset.k); b.classList.toggle('on', b.dataset.k === kind); }
+    $('tabs').style.display = enabled.length > 1 ? '' : 'none';
+    for (const c of $('pick').querySelectorAll('input[data-k]')) c.checked = enabled.includes(c.dataset.k);
+    for (const b of $('gmode').querySelectorAll('button')) b.classList.toggle('on', b.dataset.g === gmode);
+  }
+  $('autofold').checked = autoFold;
+  $('autofold').onchange = e => { autoFold = e.target.checked; localStorage.setItem('sessionAutoFold', autoFold ? '1' : '0'); };
+  for (const b of $('gmode').querySelectorAll('button')) b.onclick = () => { gmode = b.dataset.g; localStorage.setItem('sessionGroup', gmode); applyEnabled(); renderList(); };
+  $('gear').onclick = e => { e.stopPropagation(); $('pick').classList.toggle('on'); };
+  document.addEventListener('click', e => { if (!$('pick').contains(e.target)) $('pick').classList.remove('on'); });
+  function switchTo(k) {
+    if (k === kind) return;
+    kind = k; reset(); query = ''; $('q').value = '';
+    applyEnabled(); render(true); loadList(false); if (k === 'codex') loadCodexModels(); renderQuota(); loadQuota(k);
+  }
+  for (const c of $('pick').querySelectorAll('input[data-k]')) c.onchange = () => {
+    const next = ALL.filter(k => k === c.dataset.k ? c.checked : enabled.includes(k));
+    if (!next.length) { c.checked = true; return; } // 至少留一家
+    enabled = next; localStorage.setItem('sessionAgents', JSON.stringify(enabled));
+    if (c.checked) fetchList(c.dataset.k); else { delete lists[c.dataset.k]; api.invoke('local-agent', { kind: c.dataset.k, op: 'release' }); }
+    if (!enabled.includes(kind)) switchTo(enabled[0]);
+    applyEnabled();
+  };
+  for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => switchTo(b.dataset.k);
+  let started = false;
+  applyEnabled(); render(true);
+  api.on('state', s => { applyLook(s); if (!started && s.current === 'agent') { started = true; loadList(); loadQuota(kind); if (enabled.includes('codex')) loadCodexModels(); for (const k of enabled) if (k !== kind) fetchList(k); } });
+  api.send('ready');
+</script>
+</body></html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<script src="gh-console.js"></script>
+<!-- GitHub 区域顶部的标签栏：第一个「控制台」，后面每个 GitHub 账号一个。HarkTabs 自己的界面，不往 github.com 里注入 -->
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; overflow:hidden; }
+  body { background:var(--side); color:var(--sub); font-size:12.5px; display:flex; align-items:flex-end; gap:6px; padding:0 10px;
+         border-bottom:1px solid var(--line); user-select:none; }
+  #tabs { display:flex; align-items:flex-end; gap:3px; min-width:0; flex:1; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; height:100%; }
+  #tabs::-webkit-scrollbar { display:none; }
+  .tab { display:flex; align-items:center; gap:7px; height:31px; padding:0 13px; border:1px solid transparent; border-bottom:0;
+         border-radius:9px 9px 0 0; background:none; color:var(--sub); font:inherit; cursor:pointer; white-space:nowrap; flex:none;
+         max-width:200px; position:relative; outline:none; }
+  .tab:hover { background:var(--hover); color:var(--txt2); }
+  .tab:focus-visible { box-shadow:inset 0 0 0 2px var(--acc); }
+  .tab.on { background:var(--bg); color:var(--txt); border-color:var(--line); font-weight:600; }
+  .tab.on::after { content:''; position:absolute; left:10px; right:10px; top:-1px; height:2px; border-radius:2px; background:var(--acc); }
+  .tab.on::before { content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:var(--bg); } /* 盖住底线，和页面连成一片 */
+  .tab .nm { overflow:hidden; text-overflow:ellipsis; }
+  .tab svg { width:14px; height:14px; flex:none; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--ok); flex:none; }
+  .tab.sleep { color:var(--dim); } .tab.sleep .dot { background:var(--off); }
+  .tab.sleep.on { color:var(--sub); }
+  .tab kbd { font:10.5px/1 var(--font); color:var(--dim); border:1px solid var(--line); border-radius:4px; padding:2px 4px; display:none; }
+  .tab:hover kbd, .tab:focus-visible kbd { display:inline-block; }
+  .tab.dragging { opacity:.4; }
+  .tab.drop-before::before, .tab.drop-after::before { content:''; position:absolute; top:5px; bottom:3px; width:3px; border-radius:2px; background:var(--acc); z-index:2; }
+  .tab.drop-before::before { left:-3px; } .tab.drop-after::before { right:-3px; left:auto; }
+  .sep { width:1px; height:16px; background:var(--line); margin:0 4px 8px; flex:none; }
+  .tool { height:28px; min-width:28px; margin-bottom:4px; padding:0 8px; border-radius:8px; border:0; background:none; color:var(--sub); font:inherit; cursor:pointer;
+          display:grid; place-items:center; flex:none; }
+  .tool:hover { background:var(--hover); color:var(--txt); } .tool:focus-visible { outline:2px solid var(--acc); outline-offset:-2px; }
+  .tool svg { width:15px; height:15px; }
+</style></head>
+<body>
+  <div id="tabs" role="tablist" aria-label="GitHub 账号"></div>
+  <button class="tool" id="add" title="添加 GitHub 账号" aria-label="添加 GitHub 账号"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="tool" id="more" title="更多：常用页面、休眠、重命名…（右键标签也可以）" aria-label="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+<script>
+  const GRID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>';
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const box = document.getElementById('tabs');
+  let last = null, sig = '';
+  function render(s) {
+    applyLook(s);
+    if (dragId) return; // 拖动中不重画
+    // 只显示「控制台」、当前页面和没休眠的账号；休眠的账号从控制台卡片或右侧「⋯」里打开
+    const tabs = ((s.gh && s.gh.tabs) || []).filter(t => t.kind === 'console' || t.active || !t.asleep);
+    const k = JSON.stringify(tabs);
+    if (k === sig) return; sig = k;
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null;
+    box.innerHTML = tabs.map(t => {
+      const tip = t.kind === 'console' ? 'GitHub 控制台：所有账号一览（侧栏点 GitHub 也回到这里）' : `${t.label}${t.asleep ? '（休眠中，点一下唤醒）' : '（运行中）'}${t.key ? ' · ' + t.key : ''} · 拖动或 Alt+←→ 调整顺序 · 右键：更多`;
+      return `<button class="tab${t.active ? ' on' : ''}${t.asleep ? ' sleep' : ''}" role="tab" aria-selected="${t.active}" tabindex="${t.active ? 0 : -1}" data-id="${esc(t.id)}" title="${esc(tip)}"${t.kind === 'account' ? ' draggable="true"' : ''}>` +
+        (t.kind === 'console' ? GRID : '<i class="dot"></i>') + `<span class="nm">${esc(t.label)}</span>` + (t.key ? `<kbd>${esc(t.key)}</kbd>` : '') + '</button>';
+    }).join('');
+    if (focused) box.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
+    box.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  const pick = id => id && api.send('gh-switch', id);
+  box.onclick = e => { const t = e.target.closest('.tab'); if (t) pick(t.dataset.id); };
+  box.oncontextmenu = e => { e.preventDefault(); const t = e.target.closest('.tab'); api.send('gh-menu', t && t.dataset.id !== 'gh-console' ? t.dataset.id : undefined); };
+  const accIds = () => ((last && last.gh && last.gh.tabs) || []).filter(t => t.kind === 'account').map(t => t.id); // 全部账号（含休眠的），排序用
+  // 拖动排序（只有账号标签能拖，「控制台」固定在第一个）：和控制台卡片是同一份顺序
+  let dragId = null, mark = null;
+  const clearMark = () => { if (mark) mark.el.classList.remove('drop-before', 'drop-after'); mark = null; };
+  box.ondragstart = e => { const t = e.target.closest && e.target.closest('.tab[draggable]'); if (!t) { e.preventDefault(); return; }
+    dragId = t.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); requestAnimationFrame(() => t.classList.add('dragging')); };
+  box.ondragover = e => {
+    if (!dragId) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const t = e.target.closest('.tab[draggable]'); if (!t) return;
+    if (t.dataset.id === dragId) { clearMark(); return; }
+    const side = ghc.dropSide(t.getBoundingClientRect(), e.clientX, e.clientY, 'x');
+    if (mark && mark.el === t && mark.side === side) return;
+    clearMark(); t.classList.add('drop-' + side); mark = { el: t, side };
+  };
+  const endDrag = () => { clearMark(); box.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); const was = dragId; dragId = null; if (was && last) { sig = ''; render(last); } };
+  box.ondrop = e => {
+    if (!dragId) return; e.preventDefault();
+    const ids = accIds(), m = mark, next = m ? ghc.dropOrder(ids, dragId, m.el.dataset.id, m.side) : ids;
+    endDrag();
+    if (!ghc.sameOrder(next, ids)) api.send('gh-reorder', next);
+  };
+  box.ondragend = endDrag;
+  // 鼠标在标签栏上时滚轮前后滚动标签（账号多时不用拖滚动条）；标签没超出宽度时不接管
+  box.addEventListener('wheel', e => {
+    if (box.scrollWidth <= box.clientWidth) return;
+    const d = ghc.wheelToX(e.deltaX, e.deltaY, e.deltaMode, box.clientWidth, e.ctrlKey);
+    if (!d) return;
+    e.preventDefault();
+    box.scrollLeft += d;
+  }, { passive: false });
+  // 键盘：←/→ 在标签间移动，Home/End 到头尾，Enter/空格 打开；Alt+←/→ 把当前标签左移 / 右移
+  box.onkeydown = e => {
+    const all = [...box.querySelectorAll('.tab')], i = all.indexOf(document.activeElement);
+    if (i < 0) return;
+    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      const id = all[i].dataset.id, ids = accIds();
+      if (!ids.includes(id)) return;
+      // 休眠的账号不在标签栏上：按看得见的标签挪一格
+      const vis = all.map(t => t.dataset.id).filter(x => ids.includes(x)), k = vis.indexOf(id) + (e.key === 'ArrowLeft' ? -1 : 1);
+      if (k < 0 || k >= vis.length) return;
+      const next = ghc.dropOrder(ids, id, vis[k], e.key === 'ArrowLeft' ? 'before' : 'after');
+      if (!ghc.sameOrder(next, ids)) api.send('gh-reorder', next);
+      return;
+    }
+    let j = null;
+    if (e.key === 'ArrowRight') j = (i + 1) % all.length; else if (e.key === 'ArrowLeft') j = (i - 1 + all.length) % all.length;
+    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = all.length - 1;
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(all[i].dataset.id); return; }
+    if (j == null) return;
+    e.preventDefault(); all.forEach((t, n) => t.tabIndex = n === j ? 0 : -1); all[j].focus();
+  };
+  document.getElementById('add').onclick = () => api.send('gh-add');
+  document.getElementById('more').onclick = () => { const on = box.querySelector('.tab.on'); api.send('gh-menu', on && on.dataset.id !== 'gh-console' ? on.dataset.id : undefined); };
+  api.on('state', s => { last = s; render(s); });
+  api.send('ready');
+</script>
+</body></html>

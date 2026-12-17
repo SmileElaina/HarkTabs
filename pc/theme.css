@@ -1,0 +1,20 @@
+/* HarkTabs 主题：body.light 为白天，默认夜间 */
+@import url("fx.css");
+/* 选中高亮：所有 HarkTabs 自己的窗口（含输入框）都用强调色淡底 + 实色字。
+   Chromium 只要有作者写的 ::selection 就不再用系统默认蓝底，没写底色就等于看不出选中（以前特效主题下的弹窗就是这样） */
+::selection { background-color:color-mix(in srgb, var(--acc-solid, var(--acc)) 42%, transparent); color:var(--txt-solid, var(--txt)); -webkit-text-fill-color:var(--txt-solid, var(--txt)); }
+@font-face { font-family:"HT Smiley"; src:local("Smiley Sans"), url("fonts/SmileySans-Oblique.ttf.woff2") format("woff2"); font-display:swap; }
+@font-face { font-family:"HT WenKai"; src:local("LXGW WenKai Screen"), url("fonts/LXGWWenKaiScreen-subset.ttf") format("truetype"); font-display:swap; }
+:root {
+  --side:#0d0f15; --bg:#11131a; --card:#161922; --hover:#1b1f2b; --active:#1f2335; --inset:#0c0e14;
+  --btn:#202434; --btnh:#272c3f; --btnline:#2a2f42; --line:#21253a; --dash:#33384e; --track:#242839; --scroll:#2a2e40;
+  --txt:#e8e9f0; --txt2:#c9cbd6; --sub:#878ba0; --dim:#555a6e; --off:#3a3e4e;
+  --avfrom:#3a3570; --avto:#2a3a66; --avtxt:#cfd2ff;
+  --acc:#8b7cff; --ok:#3fd68a; --warn:#f0a43a; --bad:#ef5a5a;
+  --oktxt:#86e4b4; --acctxt:#bdb3ff; --badtxt:#ff8a8a;
+  --font:"HT WenKai","Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;
+  --fonthead:var(--font); --title:#08090d;
+  color-scheme:dark;
+}
+body { font-family:var(--font) !important; }
+h1, h2, .brand b { font-family:var(--fonthead); }

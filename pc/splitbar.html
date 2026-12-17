@@ -1,0 +1,45 @@
+<!doctype html>
+<html data-nowall><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<!-- 同屏分屏中间的分隔条：平时只有几像素宽；按下拖动时主进程把它临时铺满内容区（透明），这样鼠标移到两边页面上也收得到移动和松开 -->
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:transparent !important; user-select:none; }
+  #bar { position:absolute; top:0; bottom:0; left:0; width:100%; cursor:col-resize; display:grid; place-items:center; }
+  #bar i { width:2px; height:100%; background:var(--line); transition:background .12s; }
+  #bar:hover i, body.drag #bar i { background:var(--acc); }
+  body.drag { cursor:col-resize; }
+  body.drag #bar { width:6px; }
+  /* 正中间的把手：提示这里可以抓住拖 */
+  #bar b { position:absolute; top:50%; left:50%; width:6px; height:36px; margin:-18px 0 0 -3px; border-radius:3px; background:var(--line); transition:background .12s; }
+  #bar:hover b, body.drag #bar b { background:var(--acc); }
+  /* 拖动时显示两边各占多少 */
+  #pct { position:absolute; bottom:14px; display:none; padding:3px 8px; border-radius:6px; font:12px system-ui, sans-serif; white-space:nowrap; background:var(--acc); color:#fff; transform:translateX(-50%); pointer-events:none; }
+  body.drag #pct { display:block; }
+</style></head>
+<body>
+  <div id="bar" title="拖动调整左右宽度 · 双击恢复一半一半"><i></i><b></b></div>
+  <div id="pct"></div>
+<script>
+  const bar = document.getElementById('bar'), pct = document.getElementById('pct');
+  const showPct = (x, w) => { const l = Math.round(Math.min(0.8, Math.max(0.2, x / w)) * 100); pct.textContent = `左 ${l}% · 右 ${100 - l}%`; pct.style.left = Math.min(w - 60, Math.max(60, x)) + 'px'; };
+  let drag = false, raf = 0, lastX = 0;
+  bar.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    drag = true; document.body.classList.add('drag'); bar.setPointerCapture(e.pointerId);
+    api.send('split-drag', { phase: 'start' });
+  });
+  window.addEventListener('pointermove', e => {
+    if (!drag) return;
+    lastX = e.clientX; bar.style.left = (lastX - 3) + 'px'; showPct(lastX, window.innerWidth);
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; api.send('split-drag', { phase: 'move', x: lastX, w: window.innerWidth }); });
+  });
+  const end = () => { if (!drag) return; drag = false; document.body.classList.remove('drag'); bar.style.left = '0'; api.send('split-drag', { phase: 'end' }); };
+  window.addEventListener('pointerup', end); bar.addEventListener('lostpointercapture', end); window.addEventListener('blur', end);
+  bar.addEventListener('dblclick', () => api.send('split-drag', { phase: 'reset' }));
+  api.on('state', s => applyLook(s));
+  api.send('ready');
+</script>
+</body></html>

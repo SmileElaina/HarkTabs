@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<!-- HarkTabs 专属批准卡片：由 HarkTabs 自己画（不是 Hark 网页里的内容），固定模板，只填电脑 MCP 确认框同样的字段 -->
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; background:transparent; }
+  body { color:var(--txt); font-size:13.5px; padding:0 14px 12px; display:flex; flex-direction:column; justify-content:flex-end; user-select:none; overflow:hidden; }
+  #card { background:var(--card); border:1px solid var(--warn); border-radius:14px; box-shadow:0 -6px 24px #0005; display:flex; flex-direction:column; max-height:100%; min-height:0; }
+  .top { display:flex; align-items:center; gap:8px; padding:12px 16px 0; font-size:12px; color:var(--sub); }
+  .top .shield { width:18px; height:18px; flex:none; color:var(--warn); }
+  .top .grow { flex:1; }
+  #more { color:var(--warn); }
+  #message { font-weight:600; font-size:14.5px; padding:8px 16px 6px; line-height:1.5; }
+  #detail { margin:0 16px; padding:10px 12px; background:var(--inset); border:1px solid var(--line); border-radius:9px; color:var(--txt2);
+    font-size:12.5px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; min-height:40px; flex:1 1 auto; user-select:text; }
+  .row { display:flex; gap:8px; align-items:center; padding:10px 16px 12px; flex-wrap:wrap; }
+  .row .grow { flex:1; }
+  #left { color:var(--sub); font-size:12px; }
+  button { font:inherit; border:1px solid var(--btnline); border-radius:9px; padding:7px 16px; cursor:pointer; background:var(--btn); color:var(--txt); }
+  button:hover:not(:disabled) { background:var(--btnh); }
+  button.allow { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.allow:hover:not(:disabled) { filter:brightness(1.1); background:var(--acc); }
+  button.deny { color:var(--badtxt); }
+  button:disabled { opacity:.5; cursor:default; }
+  /* 按账号限时信任：点「信任此账号 ▾」展开三档 */
+  button.trust { border-style:dashed; }
+  #trustRow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:0 16px 12px; }
+  #trustRow[hidden] { display:none; }
+  #trustRow .tip { color:var(--sub); font-size:12px; flex:1 1 200px; }
+</style></head>
+<body>
+  <div id="card" hidden>
+    <div class="top"><svg class="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M12 8v5M12 16h.01"/></svg>
+      <span id="who"></span><span class="grow"></span><span id="more"></span></div>
+    <div id="message"></div>
+    <div id="detail"></div>
+    <div class="row"><span id="left"></span><span class="grow"></span><span id="buttons" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
+    <div id="trustRow" hidden><span class="tip" id="trustTip"></span><span id="trustBtns" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
+  </div>
+<script>
+  window.onerror = (m, s, l) => api.send('log', `approval: ${m} @${l}`);
+  const $ = id => document.getElementById(id);
+  let shownId = '', expiresAt = 0, offset = 0, armTimer = null, data = null;
+  // 新卡片出现后按钮先禁用一会儿，避免正在网页底部打字 / 点击时误点到「允许」
+  const ARM_MS = 1200;
+  function left() {
+    if (!expiresAt) { $('left').textContent = ''; return; }
+    const s = Math.max(0, Math.round((expiresAt - (Date.now() + offset)) / 1000));
+    $('left').textContent = s > 0 ? `${Math.floor(s / 60) ? Math.floor(s / 60) + ' 分 ' : ''}${s % 60} 秒内不回答就按「拒绝」处理` : '已超时，按「拒绝」处理';
+  }
+  // 卡片想要的高度（详情不滚动时的高度），电脑那边最多给窗口的 45%，再多就在详情里滚动；宽度约等于 Hark 输入框（main.js approvalBounds）
+  function reportHeight() { requestAnimationFrame(() => { const c = $('card'), d = $('detail'); api.send('approval-height', Math.ceil(c.offsetHeight - d.clientHeight + d.scrollHeight + 14)); }); }
+  function render() {
+    const items = (data && Array.isArray(data.items)) ? data.items : [];
+    const it = items[0];
+    if (!it) { $('card').hidden = true; shownId = ''; expiresAt = 0; return; }
+    $('card').hidden = false;
+    $('who').textContent = `「${data.accountName || '这个账号'}」· HarkTabs 批准（只在你的电脑和配对的手机上显示）`;
+    $('more').textContent = items.length > 1 ? `还有 ${items.length - 1} 个` : '';
+    $('message').textContent = it.message || '';
+    $('detail').textContent = it.detail || '';
+    expiresAt = it.expiresAt || 0; offset = (data.now || Date.now()) - Date.now(); left();
+    if (it.id !== shownId) {
+      shownId = it.id;
+      const box = $('buttons'), tbox = $('trustBtns'); box.textContent = ''; tbox.textContent = '';
+      $('trustRow').hidden = true;
+      const all = () => [...box.children, ...tbox.children];
+      const lock = () => { for (const x of all()) x.disabled = true; };
+      it.buttons.forEach((label, i) => {
+        const b = document.createElement('button');
+        b.textContent = label; b.disabled = true;
+        b.className = i === it.cancelId ? 'deny' : i === it.buttons.length - 1 ? 'allow' : '';
+        b.onclick = () => { lock(); api.send('approval-answer', { id: it.id, choice: i }); };
+        box.appendChild(b);
+      });
+      // 「信任此账号」：这张卡片按「允许一次」处理，之后这个账号的请求在期限内自动允许一次（不写永久规则，重启失效）
+      const mins = Array.isArray(data.trustMinutes) ? data.trustMinutes : [];
+      if (mins.length && it.buttons.length > 1 && it.cancelId !== 1 && !it.noTrust) { // noTrust：这张卡片不能开信任期（统筹中心删除不干净的 worktree 等）
+        const t = document.createElement('button');
+        t.className = 'trust'; t.textContent = '信任此账号 ▾'; t.disabled = true;
+        t.onclick = () => { const r = $('trustRow'); r.hidden = !r.hidden; t.textContent = r.hidden ? '信任此账号 ▾' : '信任此账号 ▴'; reportHeight(); };
+        box.appendChild(t);
+        $('trustTip').textContent = `这次按「${it.buttons[1]}」处理；期限内「${data.accountName || '这个账号'}」的请求都自动「${it.buttons[1]}」，不再弹卡片。重启 HarkTabs 失效，侧栏可提前取消。`;
+        for (const m of mins) {
+          const b = document.createElement('button');
+          b.textContent = m % 60 ? `${m} 分钟` : `${m / 60} 小时`; b.disabled = true;
+          b.onclick = () => { lock(); api.send('approval-answer', { id: it.id, choice: 1, trustMs: m * 60000 }); };
+          tbox.appendChild(b);
+        }
+      }
+      clearTimeout(armTimer);
+      armTimer = setTimeout(() => { if (shownId === it.id) for (const x of all()) x.disabled = false; }, ARM_MS);
+      $('detail').scrollTop = 0;
+    }
+    reportHeight();
+  }
+  api.on('approvals', d => { data = d; applyLook(d); render(); });
+  setInterval(left, 1000);
+  window.addEventListener('resize', reportHeight);
+</script>
+</body></html>

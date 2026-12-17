@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.HarkTabs" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#8B7CFF</item>
+        <item name="colorSecondary">#8B7CFF</item>
+        <item name="android:windowBackground">#11131A</item>
+    </style>
+    <!-- Codex 远控页面：固定浅色（对话框也跟着浅色），启动时不闪深色背景 -->
+    <style name="Theme.HarkTabs.Codex" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">#7B68EE</item>
+        <item name="colorSecondary">#7B68EE</item>
+        <item name="android:windowBackground">#FAF9F5</item>
+    </style>
+</resources>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'"><link rel="stylesheet" href="theme.css"><script src="look.js"></script>
+<title>本地统筹中心</title>
+<style>*{box-sizing:border-box}body{margin:0;padding:28px 32px 44px;background:var(--bg);color:var(--txt);font-size:14px}main{max-width:1080px;margin:auto}h1{font-size:23px;margin:0}h2{font-size:16px;margin:0 0 12px}p{margin:8px 0;line-height:1.8;color:var(--sub)}
+button{font:inherit;color:var(--txt);background:var(--btn);border:1px solid var(--btnline);border-radius:9px;padding:8px 12px;cursor:pointer}button:hover{background:var(--btnh)}button.ghost{background:none;border-color:transparent;color:var(--sub)}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 22px}.grow{flex:1}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.counts{display:flex;gap:8px;flex-wrap:wrap}.badge{font-size:12px;color:var(--sub);padding:4px 8px;border-radius:6px;background:var(--inset)}.badge.warn{color:var(--badtxt)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}th{color:var(--sub);font-weight:normal;border-top:0}
+.mono{font:12px Consolas,monospace;overflow-wrap:anywhere}.empty{padding:14px 0;color:var(--sub)}#message{min-height:22px;color:var(--badtxt)}.back{padding-left:0}</style></head>
+<body><main>
+<button class="ghost back" id="back">‹ MCP 服务</button>
+<div class="head"><div><h1>本地统筹中心</h1><p>只读看板。派工、worktree、网关提交由「统筹中心」角色的本地连接经 hub_* 工具操作；其他连接只能用 hub_board 查看。</p></div><span class="grow"></span><button id="refresh">刷新</button><button id="folder">打开调控库文件夹</button></div>
+<div id="message" role="status"></div>
+<section class="card"><h2>任务</h2><div class="counts" id="counts"></div><div id="tasks"></div></section>
+<section class="card"><h2>额度</h2><div id="quota"></div></section>
+<section class="card"><h2>锁</h2><div id="leases"></div></section>
+<section class="card"><h2>本机</h2><div id="host"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when=t=>t?new Date(t).toLocaleString():'—';
+const RUN_TEXT={starting:'启动中',running:'运行中',done:'已结束',rejected:'已拒绝'},OUT_TEXT={ok:'完成',limited:'撞限额',error:'出错',cancelled:'已取消',rejected:'未运行'},AGENT_TEXT={claude:'Claude Code',codex:'Codex',agy:'Antigravity',zcode:'ZCode'};
+const EGRESS_TEXT={allowed:'在允许列表',unlisted:'不在允许列表，已拒绝',empty:'允许列表为空，待记住',failed:'检查失败，已拒绝',off:'检查已关闭'};
+function egressHtml(e){if(!e)return '';const l=e.last;return `<p>出口 IP 检查：${e.check?'运行前经 VM 代理查出口 IP，只在允许列表里才运行（代理不通即拒绝，不回落直连）':'已关闭'}；允许列表：${e.allowed?.length?e.allowed.map(x=>`<span class="mono">${esc(x)}</span>`).join('、'):'空（下次运行前会请你确认并记住观测到的 IP）'}${l?`；上次 ${esc(when(l.at))} 观测 <span class="mono">${esc(l.ip||'—')}</span>${l.country?'（'+esc(l.country)+'）':''}：${esc(EGRESS_TEXT[l.status]||l.status)}`:''}</p>`;}
+let busy=false,lastLoad=0;
+async function load(){if(busy)return;busy=true;lastLoad=Date.now();try{const r=await api.invoke('hub',{action:'board'});if(!r?.ok){$('message').textContent=r?.msg||'读取失败';return;}$('message').textContent='';render(r);}catch{$('message').textContent='读取失败';}finally{busy=false;}}
+function render(r){const b=r.board||{};
+ $('counts').innerHTML=Object.entries(b.counts||{}).map(([k,n])=>`<span class="badge${k==='QUOTA_INTERRUPTED'||k==='BLOCKED'?' warn':''}">${esc((b.tasks||[]).find(t=>t.state===k)?.stateText||k)} ${n}</span>`).join('')||'';
+ const tasks=b.tasks||[];
+ $('tasks').innerHTML=tasks.length?`<table><tr><th>编号</th><th>标题</th><th>状态</th><th>执行者</th><th>分支 / worktree</th><th>会话</th><th>更新</th></tr>${tasks.map(t=>`<tr><td class="mono">${esc(t.id)}</td><td>${esc(t.title)}</td><td>${esc(t.stateText)}${t.run?`<br><span class="badge${t.run.outcome&&t.run.outcome!=='ok'?' warn':''}">回合 ${esc(RUN_TEXT[t.run.status]||t.run.status)}${t.run.outcome?' · '+esc(OUT_TEXT[t.run.outcome]||t.run.outcome):''}</span>`:''}${t.confirm?`<br><span class="badge warn" title="${esc(t.confirm.reason)}">待确认（${esc(t.confirm.mode==='resume'?'续跑':t.confirm.mode==='handoff'?'交接新会话':'新回合')}）</span>`:''}${t.egress?`<br><span class="badge warn" title="${esc(t.egress.reason)}">出口 IP ${esc(t.egress.ip||'未知')}${t.egress.country?'（'+esc(t.egress.country)+'）':''}：${esc(EGRESS_TEXT[t.egress.status]||t.egress.status)}</span>`:''}${t.quota?.resetAt?`<br><span class="badge warn">约 ${esc(when(t.quota.resetAt))} 恢复${t.quota.attempts?`，已续跑 ${esc(t.quota.attempts)} 次`:''}</span>`:''}</td><td>${esc(t.executor)}</td><td class="mono">${esc(t.branch)}${t.worktree?'<br>'+esc(t.worktree):''}${t.headSha?'<br>'+esc(t.headSha.slice(0,12)):''}</td><td class="mono">${esc(t.session||'—')}</td><td>${esc(when(t.updatedAt))}</td></tr>`).join('')}</table>`:'<p class="empty">还没有任务。由统筹中心连接用 hub_task_create 新建。</p>';
+ const ls=Object.entries(b.leases||{});
+ $('leases').innerHTML=ls.length?`<table><tr><th>锁</th><th>持有者</th><th>自</th><th>到期</th></tr>${ls.map(([k,v])=>`<tr><td class="mono">${esc(k)}</td><td>${esc(v.holder)}</td><td>${esc(when(v.since))}</td><td>${esc(when(v.expiresAt))}</td></tr>`).join('')}</table>`:'<p class="empty">没有持有中的锁。</p>';
+ const p=r.pump||{};
+ $('host').innerHTML=`<p>调控库：<span class="mono">${esc(b.root)}</span></p>`+(r.repos||[]).map(x=>`<p>仓库 ${esc(x.name)}：main <span class="mono">${esc(x.main)}</span>，worktrees <span class="mono">${esc(x.worktrees)}</span></p>`).join('')+
+  `<p>邮箱 pump：${p.enabled?`每 ${esc(p.intervalSec)} 秒`:'已关闭'}${p.scriptFound?'':'（没有找到脚本，暂不运行）'}${p.last?`，上次 ${esc(when(p.last.at))} 退出码 ${esc(p.last.code)}`:''}</p>`+
+  `<p>Claude Code（VM 内，经 SSH + 计划任务）：${r.claude?.enabled?`已启用，VM <span class="mono">${esc(r.claude.user)}@${esc(r.claude.host)}</span>，运行前检查 VM 的 ${esc(r.claude.proxyEnv)}`:'未启用（调控库 config.json 的 executors.claude.enabled）'}</p>`+egressHtml(r.claude?.egress);
+ const q=r.quota||{},ag=q.agents||{};
+ $('quota').innerHTML=`<table><tr><th>执行者</th><th>5 小时窗口剩余</th><th>重置</th><th>来源</th><th>限额</th></tr>${Object.keys(AGENT_TEXT).map(k=>{const a=ag[k]||{};return `<tr><td>${esc(AGENT_TEXT[k])}</td><td>${a.remainingPct==null?'未知':esc(a.remainingPct)+'%'}</td><td>${esc(when(a.resetAt))}</td><td>${esc(a.status||'未读取')}${a.checkedAt?'<br>'+esc(when(a.checkedAt)):''}</td><td>${a.limitedUntil?`<span class="badge warn">撞限额，约 ${esc(when(a.limitedUntil))} 恢复</span>`:'—'}</td></tr>`;}).join('')}
+  <tr><td>统筹 Hark 账号</td><td>${q.hark?.remainingPct==null?'未知':esc(q.hark.remainingPct)+'%'}</td><td>${esc(when(q.hark?.resetAt))}</td><td>${esc(q.hark?.status||'未知')}</td><td>${q.hark?.accepting===false?`<span class="badge warn">低于 ${esc(q.hark.thresholdPct)}%：做完当前步骤即停，不接新统筹工作</span>`:'—'}</td></tr></table>
+  <p>派工规则：预计消耗 + 安全余量 ${esc(q.safetyMarginPct)}% ≤ 剩余即可派；估算不确定时默认门槛 ${esc(q.defaultThresholdPct)}%。中途撞限额 → 「限额中断」，保留 worktree；${q.autoResume?'恢复后自动续跑（派一轮前在电脑上确认，统筹账号信任期内自动放行；信任期外显示「待确认」等你批准）':'自动续跑已关闭'}。读数在派工判定时刷新。</p>`;}
+$('refresh').onclick=load;$('folder').onclick=async()=>{const r=await api.invoke('hub',{action:'open-folder'});if(!r?.ok)$('message').textContent=r?.msg||'打不开文件夹';};
+$('back').onclick=()=>api.send('show','mcp');
+api.on('state',s=>{applyLook(s);if(s.current==='hub'&&!document.hidden&&Date.now()-lastLoad>5000)load();}); // state 推送很频繁：最多 5 秒读一次
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
+api.send('ready');load();
+</script></body></html>

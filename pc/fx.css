@@ -1,0 +1,168 @@
+/* HarkTabs 特效风格。只在 <html data-fx="..."> 时生效；data-wall / data-motion / data-text 对应设置里的三个开关。
+   性能约束：不做常驻的大面积实时模糊；动画只有极光选中项的光环和樱吹雪选中项的樱花，都只动选中的那一个，页面隐藏时浏览器自动暂停。 */
+
+/* ---------- 共用 ---------- */
+/* 侧栏、标题栏、页面是几个独立的视图：main.js 把各自在窗口里的位置发过来（look.js 算成 --wall-size / --wall-pos），
+   壁纸按整个窗口铺、各视图只露出自己那一块，左右拼起来是同一张图 */
+html[data-fx][data-wall] { background-attachment:fixed; background-size:var(--wall-size,cover); background-position:var(--wall-pos,center); }
+
+/* ---------- 星尘 ---------- */
+html[data-fx=star][data-mode=night][data-wall] { background-color:#0a0f24; background-image:url("fx/star-night.jpg"); }
+html[data-fx=star][data-mode=day][data-wall]   { background-color:#fbeff6; background-image:url("fx/star-day.jpg"); }
+html[data-fx=star][data-text][data-mode=night] :is(.brand b, h1, h2, .item.active .name, .nav.active .lbl) {
+  background:linear-gradient(100deg,#5ff0ff,#c09bff 35%,#ff8ad8 70%,#ffd36b); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+html[data-fx=star][data-text][data-mode=day] :is(.brand b, h1, h2, .item.active .name, .nav.active .lbl) {
+  background:linear-gradient(100deg,#0a1670,#3d0a86 35%,#7a0848 70%,#5a2203); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+html[data-fx=star][data-wall][data-mode=night] body { text-shadow:0 1px 3px rgba(0,0,12,.55); }
+html[data-fx=star][data-wall][data-mode=day] body { text-shadow:0 0 6px rgba(255,255,255,.7); }
+html[data-fx=star] .item.active::after { content:"✦"; position:absolute; right:8px; top:4px; font-size:12px; pointer-events:none;
+  color:#fff; text-shadow:0 0 6px #b9c6ff,0 0 12px #8fa3ff; }
+html[data-fx=star][data-mode=day] .item.active::after { color:#e7a940; text-shadow:0 0 6px #ffd27a; }
+html[data-fx=star][data-mode=night] .item.active { box-shadow:inset 0 0 0 1px rgba(160,175,255,.25),0 0 16px rgba(150,170,255,.22); }
+
+/* ---------- 魔女手账 ---------- */
+html[data-fx=witch][data-mode=day][data-wall]   { background-color:#f3e7cf; background-image:linear-gradient(rgba(243,231,207,.45),rgba(243,231,207,.45)),url("fx/witch-day.jpg"); }
+html[data-fx=witch][data-mode=night][data-wall] { background-color:#211912; background-image:linear-gradient(rgba(20,14,9,.3),rgba(20,14,9,.3)),url("fx/witch-night.jpg"); }
+html[data-fx=witch] body { border-right-style:dashed; }
+html[data-fx=witch] .item.active { box-shadow:0 1px 0 var(--line),0 2px 6px rgba(80,50,20,.14); }
+html[data-fx=witch] .item.active::after { content:""; position:absolute; right:12px; top:-5px; width:9px; height:26px; pointer-events:none;
+  background:#a8402f; clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); }
+html[data-fx=witch][data-mode=night] .item.active::after { background:#c9893e; }
+html[data-fx=witch] .brand b::after { content:" ✧"; font-size:.75em; color:#c9a24a; }
+html[data-fx=witch] :is(h1, h2) { background:linear-gradient(transparent 62%,rgba(214,170,90,.35) 62%); display:inline-block; }
+html[data-fx=witch][data-mode=night] :is(h1, h2) { background:linear-gradient(transparent 62%,rgba(224,169,90,.22) 62%); }
+html[data-fx=witch] :is(button, input, select) { border-radius:4px; }
+
+/* ---------- 极光：极夜雪山上的绿紫光帘（和星尘的银河区分开：主色是绿 / 青，光环像光帘一样从上往下流） ---------- */
+html[data-fx=aurora][data-mode=night][data-wall] { background-color:#07101a; background-image:linear-gradient(rgba(5,10,18,.28),rgba(5,10,18,.28)),url("fx/aurora-night.jpg"); }
+html[data-fx=aurora][data-mode=day][data-wall]   { background-color:#eef4f6; background-image:linear-gradient(rgba(238,244,246,.3),rgba(238,244,246,.3)),url("fx/aurora-day.jpg"); }
+html[data-fx=aurora][data-wall][data-mode=night] body { text-shadow:0 1px 3px rgba(0,8,14,.55); }
+@property --fx-a { syntax:"<angle>"; inherits:false; initial-value:0deg; }
+html[data-fx=aurora] :is(.item.active, .nav.active)::after { content:""; position:absolute; inset:0; border-radius:inherit; padding:1.5px; pointer-events:none;
+  background:conic-gradient(from var(--fx-a),#3fe6a6,#38d3e8,#9b7bff,#38d3e8,#3fe6a6 60%,rgba(63,230,166,.15) 80%,#3fe6a6);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; opacity:.9; }
+html[data-fx=aurora] .nav.active { position:relative; }
+html[data-fx=aurora][data-mode=night] .item.active { box-shadow:0 -4px 16px -6px rgba(63,230,166,.55),0 6px 18px -8px rgba(155,123,255,.5); }
+html[data-fx=aurora][data-mode=day] .item.active { box-shadow:0 4px 14px -6px rgba(17,160,122,.35); }
+html[data-fx=aurora][data-motion] .item.active::after { animation:fx-spin 9s linear infinite; }
+@keyframes fx-spin { to { --fx-a:360deg; } }
+html[data-fx=aurora][data-text][data-mode=night] :is(.brand b, h1, h2, .item.active .name) { background:linear-gradient(180deg,#c8ffe6,#5ff2b4 45%,#9b7bff); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+html[data-fx=aurora][data-text][data-mode=day] :is(.brand b, h1, h2, .item.active .name) { background:linear-gradient(180deg,#0b4f3e,#0e8a6a 50%,#5b3fb0); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+html[data-fx=aurora] :is(input[type=text], input[type=number], textarea):focus { border-color:transparent; box-shadow:0 0 0 1.5px #3fe6a6,0 0 10px rgba(63,230,166,.35); }
+
+/* ---------- 樱吹雪：昼是和纸 + 樱枝，夜是藏青夜空 + 灯笼。选中项挂一朵樱花，动效时慢慢转 ---------- */
+html[data-fx=fubuki][data-mode=day][data-wall]   { background-color:#fbf5ec; background-image:url("fx/sakura-day.jpg"); }
+html[data-fx=fubuki][data-mode=night][data-wall] { background-color:#11142d; background-image:linear-gradient(rgba(12,14,36,.48),rgba(12,14,36,.48)),url("fx/sakura-night.jpg"); }
+html[data-fx=fubuki][data-wall][data-mode=night] body { text-shadow:0 1px 3px rgba(6,6,24,.55); }
+html[data-fx=fubuki] .item.active { box-shadow:inset 3px 0 0 var(--acc),0 3px 12px -4px color-mix(in srgb, var(--acc) 40%, transparent); }
+html[data-fx=fubuki] .item.active::after { content:"❀"; position:absolute; right:8px; top:3px; font-size:13px; line-height:1; pointer-events:none; color:#ff8fb8;
+  text-shadow:0 0 6px rgba(255,143,184,.6); }
+html[data-fx=fubuki][data-mode=day] .item.active::after { color:#d6487e; text-shadow:none; }
+html[data-fx=fubuki][data-motion] .item.active::after { animation:fx-petal 7s linear infinite; }
+@keyframes fx-petal { to { transform:rotate(360deg); } }
+html[data-fx=fubuki] .brand b::after { content:" ❀"; font-size:.7em; color:var(--acc); -webkit-text-fill-color:var(--acc); }
+html[data-fx=fubuki] :is(h1, h2) { background-image:linear-gradient(transparent 70%,color-mix(in srgb, var(--acc) 28%, transparent) 70%); display:inline-block; }
+html[data-fx=fubuki] :is(.tile, .group) { border-top:2px solid color-mix(in srgb, var(--acc) 45%, transparent); }
+html[data-fx=fubuki][data-text][data-mode=night] :is(.brand b, h1, h2, .item.active .name) { background:linear-gradient(100deg,#ffe3ee,#ffaccb 45%,#ffd2a1); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+html[data-fx=fubuki][data-text][data-mode=day] :is(.brand b, h1, h2, .item.active .name) { background:linear-gradient(100deg,#4a1f33,#b02e63 55%,#8a4a1e); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+html[data-fx=fubuki] :is(input[type=text], input[type=number], textarea):focus { border-color:transparent; box-shadow:0 0 0 1.5px var(--acc),0 0 10px color-mix(in srgb, var(--acc) 35%, transparent); }
+
+/* ---------- 液态玻璃 ---------- */
+html[data-fx=glass][data-mode=day][data-wall] { background-color:#e9eefb; background-image:
+  radial-gradient(circle at 12% 18%,#ffb3d9 0,transparent 32%),radial-gradient(circle at 85% 12%,#a6d8ff 0,transparent 34%),
+  radial-gradient(circle at 70% 85%,#c8b6ff 0,transparent 36%),radial-gradient(circle at 20% 90%,#a8f0d8 0,transparent 30%); }
+html[data-fx=glass][data-mode=night][data-wall] { background-color:#0d1020; background-image:
+  radial-gradient(circle at 12% 18%,rgba(255,90,170,.45) 0,transparent 34%),radial-gradient(circle at 85% 12%,rgba(70,140,255,.45) 0,transparent 36%),
+  radial-gradient(circle at 70% 85%,rgba(140,90,255,.45) 0,transparent 38%),radial-gradient(circle at 20% 90%,rgba(40,200,170,.35) 0,transparent 32%); }
+html[data-fx=glass] :is(.item, .nav, .tile, .group, .ft, .th, button) { border-radius:16px; }
+html[data-fx=glass] :is(.item.active, .nav.active, .tile, .group) {
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 1px rgba(255,255,255,.35),0 4px 14px rgba(40,50,90,.08); }
+html[data-fx=glass][data-mode=night] :is(.item.active, .nav.active, .tile, .group) {
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.25); }
+
+/* ---------- 霓虹 ---------- */
+html[data-fx=neon][data-mode=night][data-wall] { background-color:#08070f; background-image:
+  linear-gradient(rgba(46,242,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(46,242,255,.06) 1px,transparent 1px),
+  radial-gradient(ellipse at 80% 110%,rgba(255,62,165,.16),transparent 55%); background-size:28px 28px,28px 28px,var(--wall-size,cover); }
+html[data-fx=neon][data-mode=day][data-wall] { background-color:#f7f7fb; background-image:
+  linear-gradient(rgba(27,23,48,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(27,23,48,.06) 1px,transparent 1px); background-size:24px 24px; }
+html[data-fx=neon] :is(.item, .nav, .tile, .group, button) { border-radius:4px; }
+html[data-fx=neon] .brand b { font-family:"HT Smiley",var(--fonthead); }
+html[data-fx=neon][data-mode=night] body { border-right-color:#2ef2ff; box-shadow:inset -1px 0 10px -6px #2ef2ff; }
+html[data-fx=neon][data-mode=night] .item.active { box-shadow:inset 0 0 0 1px #ff3ea5,0 0 8px rgba(255,62,165,.7),inset 0 0 10px rgba(255,62,165,.2); }
+html[data-fx=neon][data-mode=day] .item.active { box-shadow:inset 0 0 0 2px #1b1730,3px 3px 0 #ff2e93; }
+html[data-fx=neon][data-mode=night] :is(.tile, .group) { box-shadow:inset 0 0 0 1px rgba(46,242,255,.3),0 0 8px rgba(46,242,255,.15); }
+html[data-fx=neon][data-mode=day] :is(.tile, .group) { box-shadow:inset 0 0 0 2px #1b1730,4px 4px 0 #00c2d6; }
+html[data-fx=neon][data-text][data-mode=night] :is(.brand b, h1, h2) { color:#ff3ea5; text-shadow:0 0 6px #ff3ea5,0 0 14px rgba(255,62,165,.6); }
+html[data-fx=neon][data-text][data-mode=day] :is(.brand b, h1, h2) { color:#ff2e93; text-shadow:1.5px 1.5px 0 rgba(0,194,214,.6); }
+html[data-fx=neon][data-text][data-mode=night] .item.active .name { text-shadow:-1px 0 #2ef2ff,1px 0 #ff3ea5; }
+
+/* ---------- 深海：夜是发光水母游在深海里，昼是阳光照进浅海、沙底上晃着水纹。选中项冒一串小气泡 ---------- */
+html[data-fx=abyss][data-mode=night][data-wall] { background-color:#04121c; background-image:linear-gradient(rgba(3,12,22,.25),rgba(3,12,22,.25)),url("fx/abyss-night.jpg"); }
+html[data-fx=abyss][data-mode=day][data-wall]   { background-color:#eaf8f2; background-image:linear-gradient(rgba(234,248,242,.2),rgba(234,248,242,.2)),url("fx/abyss-day.jpg"); }
+html[data-fx=abyss][data-wall][data-mode=night] body { text-shadow:0 1px 3px rgba(0,6,14,.6); }
+html[data-fx=abyss][data-wall][data-mode=day] body { text-shadow:0 0 6px rgba(240,252,252,.8); }
+html[data-fx=abyss] :is(.item, .tile, .group) { border-radius:14px; }
+html[data-fx=abyss][data-mode=night] .item.active { box-shadow:inset 0 0 0 1px rgba(79,240,224,.4),0 0 18px -4px rgba(79,240,224,.5); }
+html[data-fx=abyss][data-mode=day] .item.active { box-shadow:inset 0 0 0 1px rgba(224,96,58,.35),0 4px 14px -6px rgba(224,96,58,.45); }
+/* 选中项右上角三颗大小不一的气泡（静态时停着，开动效时轮流往上冒） */
+html[data-fx=abyss] .item.active::after { content:""; position:absolute; right:10px; top:4px; width:4px; height:4px; border-radius:50%; pointer-events:none;
+  border:1px solid #8ff8ee; box-shadow:5px 6px 0 -1px transparent,5px 6px 0 0 rgba(143,248,238,.8),-1px 11px 0 0 rgba(143,248,238,.55); }
+html[data-fx=abyss][data-mode=day] .item.active::after { border-color:#e0603a; box-shadow:5px 6px 0 0 rgba(224,96,58,.7),-1px 11px 0 0 rgba(224,96,58,.45); }
+html[data-fx=abyss][data-motion] .item.active::after { animation:fx-bubble 2.8s ease-in-out infinite; }
+@keyframes fx-bubble { 0% { transform:translateY(6px); opacity:0; } 30% { opacity:1; } 100% { transform:translateY(-5px); opacity:0; } }
+html[data-fx=abyss][data-mode=night] :is(.tile, .group) { box-shadow:inset 0 1px 0 rgba(79,240,224,.35),0 0 0 1px rgba(79,240,224,.08); }
+html[data-fx=abyss][data-mode=day] :is(.tile, .group) { box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 16px -8px rgba(224,96,58,.35); }
+html[data-fx=abyss][data-text][data-mode=night] :is(.brand b, h1, h2, .item.active .name) { background:linear-gradient(100deg,#e9fffc,#4ff0e0 50%,#b59cff); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+html[data-fx=abyss][data-text][data-mode=day] :is(.brand b, h1, h2, .item.active .name) { background:linear-gradient(100deg,#14343a,#e0603a 55%,#0f8f86); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+html[data-fx=abyss] :is(input[type=text], input[type=number], textarea):focus { border-color:transparent; box-shadow:0 0 0 1.5px var(--acc),0 0 12px color-mix(in srgb, var(--acc) 40%, transparent); }
+
+/* ---------- 像素：夜是琥珀灯火的像素小城，昼是像素田园。直角 + 1 格错位阴影，选中项前一个闪烁的 ▶ ---------- */
+html[data-fx=pixel][data-mode=night][data-wall] { background-color:#10172a; background-image:linear-gradient(rgba(8,12,24,.22),rgba(8,12,24,.22)),url("fx/pixel-night.jpg"); image-rendering:pixelated; }
+html[data-fx=pixel][data-mode=day][data-wall]   { background-color:#e4f1df; background-image:linear-gradient(rgba(240,248,236,.18),rgba(240,248,236,.18)),url("fx/pixel-day.jpg"); image-rendering:pixelated; }
+html[data-fx=pixel][data-wall][data-mode=night] body { text-shadow:0 1px 2px rgba(0,0,0,.7); }
+html[data-fx=pixel][data-wall][data-mode=day] body { text-shadow:0 0 5px rgba(248,252,244,.85); }
+html[data-fx=pixel] :is(.item, .tile, .group, .th, button, input, select, textarea, .box, #col, .cb, .tbl, .ap, .note, .chip, .msg.me .b, details.proc > summary, .agents) { border-radius:2px !important; }
+html[data-fx=pixel] :is(.brand b, h1, h2) { font-family:"Cascadia Mono",Consolas,var(--fonthead); letter-spacing:.02em; }
+html[data-fx=pixel][data-mode=day] .item.active { box-shadow:inset 0 0 0 2px #2f5a24,2px 2px 0 rgba(47,90,36,.45); }
+html[data-fx=pixel][data-mode=night] .item.active { box-shadow:inset 0 0 0 1px #ffc861,0 0 8px rgba(255,200,97,.4); }
+html[data-fx=pixel][data-mode=day] :is(.tile, .group) { box-shadow:inset 0 0 0 1px rgba(47,90,36,.35),3px 3px 0 rgba(47,90,36,.22); }
+html[data-fx=pixel][data-mode=night] :is(.tile, .group) { box-shadow:inset 0 0 0 1px rgba(255,200,97,.35),3px 3px 0 rgba(0,0,0,.45); }
+html[data-fx=pixel] .item.active::after { content:"▶"; position:absolute; left:-1px; top:50%; transform:translateY(-50%); font-size:9px; line-height:1; pointer-events:none; color:var(--acc); }
+html[data-fx=pixel][data-mode=night] .item.active::after { text-shadow:0 0 6px #ffc861; }
+html[data-fx=pixel][data-motion] .item.active::after { animation:fx-blink 1s steps(1) infinite; }
+@keyframes fx-blink { 50% { opacity:0; } }
+html[data-fx=pixel][data-text][data-mode=night] :is(.brand b, h1, h2) { color:#ffc94a; text-shadow:0 0 6px rgba(255,200,97,.75),2px 2px 0 rgba(0,0,0,.6); }
+html[data-fx=pixel][data-text][data-mode=day] :is(.brand b, h1, h2) { color:#2f5a24; text-shadow:2px 2px 0 rgba(166,206,120,.9); }
+html[data-fx=pixel] :is(input[type=text], input[type=number], textarea):focus { border-color:transparent; box-shadow:0 0 0 2px var(--acc); }
+
+/* ---------- 流星雨（动态，只有夜版）：静态版是湖畔山林夜景；打开「动态壁纸」时 fx-live.js 在最底下画同一张图 + 流星，盖住这层 ---------- */
+html[data-fx=meteor][data-wall] { background-color:#0b0d24; background-image:url("fx/meteor-night.jpg"); background-repeat:no-repeat; }
+html[data-fx=meteor][data-wall] body { text-shadow:0 1px 3px rgba(4,6,26,.6); }
+html[data-fx=meteor][data-mode=night] .item.active { box-shadow:inset 0 0 0 1px rgba(185,204,255,.35),0 0 16px -4px rgba(143,180,255,.5); }
+/* 选中项右上角一颗小流星：开动效时每隔几秒划一下 */
+html[data-fx=meteor] .item.active::after { content:""; position:absolute; right:8px; top:6px; width:16px; height:1.5px; pointer-events:none; border-radius:1px;
+  background:linear-gradient(90deg,transparent,#fff); transform:rotate(-25deg); box-shadow:0 0 4px #b9ccff; }
+html[data-fx=meteor][data-motion] .item.active::after { animation:fx-meteor 3.6s ease-in infinite; }
+@keyframes fx-meteor { 0%, 70% { opacity:0; transform:translate(10px,-5px) rotate(-25deg); } 78% { opacity:1; } 100% { opacity:0; transform:translate(-14px,7px) rotate(-25deg); } }
+html[data-fx=meteor] :is(.tile, .group) { box-shadow:inset 0 1px 0 color-mix(in srgb, var(--acc) 35%, transparent); }
+html[data-fx=meteor][data-text][data-mode=night] :is(.brand b, h1, h2, .item.active .name) { background:linear-gradient(100deg,#ffffff,#b9ccff 45%,#d6b8ff); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+
+  background:#eaffb0; box-shadow:0 0 6px 2px rgba(200,255,120,.7); }
+
+/* ---------- ★ 雨夜都市（动态，只有夜版）：雨窗外的霓虹街景；动态壁纸画玻璃上的雨珠、细雨、霓虹闪烁和远处闪电 ---------- */
+html[data-fx=rain][data-wall] { background-color:#080b1a; background-image:url("fx/rain-night.jpg"); background-repeat:no-repeat; }
+html[data-fx=rain][data-wall] body { text-shadow:0 1px 3px rgba(4,6,20,.65); }
+html[data-fx=rain][data-mode=night] .item.active { box-shadow:inset 0 0 0 1px rgba(255,111,200,.4),0 0 16px -4px rgba(80,230,255,.45); }
+/* 选中项右上角一小段霓虹灯管，开动效时偶尔闪两下 */
+html[data-fx=rain] .item.active::after { content:""; position:absolute; right:9px; top:7px; width:12px; height:2px; border-radius:2px; pointer-events:none;
+  background:#ff8fd6; box-shadow:0 0 5px 1px rgba(255,111,200,.8); }
+html[data-fx=rain][data-motion] .item.active::after { animation:fx-neon 5s steps(1) infinite; }
+@keyframes fx-neon { 0%, 80%, 86%, 100% { opacity:1; } 82%, 88% { opacity:.2; } }
+html[data-fx=rain] :is(.tile, .group) { box-shadow:inset 0 1px 0 color-mix(in srgb, var(--acc) 30%, transparent); }
+html[data-fx=rain][data-text][data-mode=night] :is(.brand b, h1, h2, .item.active .name) { background:linear-gradient(100deg,#ffffff,#ff9ad8 45%,#6fe8ff); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+
+@media (prefers-reduced-motion: reduce) { html[data-fx] .item.active::after { animation:none !important; } }
+
+/* 彩字选中：透明字选中后只剩阴影，改回实色 */
+html[data-fx] ::selection { background-color:color-mix(in srgb, var(--acc-solid, var(--acc)) 42%, transparent); color:var(--txt-solid, var(--txt, currentColor)); -webkit-text-fill-color:var(--txt-solid, var(--txt, currentColor)); text-shadow:none; }

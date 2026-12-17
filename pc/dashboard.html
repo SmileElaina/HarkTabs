@@ -1,0 +1,376 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-size:14px; background:var(--bg); color:var(--txt);
+         padding:30px 34px 40px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  .head { display:flex; align-items:center; gap:14px; margin-bottom:22px; }
+  h1 { font-size:22px; font-weight:650; letter-spacing:.01em; }
+  .hint { color:var(--sub); font-size:12px; margin-top:4px; }
+  .grow { flex:1; }
+  button { background:var(--btn); color:var(--txt); border:1px solid var(--btnline); border-radius:9px; padding:7px 14px; font:inherit; cursor:pointer; }
+  button:hover { background:var(--btnh); }
+  button.pri { background:var(--acc); border-color:var(--acc); color:#fff; } button.pri:hover { filter:brightness(1.08); }
+  button.ghost { background:none; border-color:transparent; color:var(--sub); padding:6px 10px; } button.ghost:hover { color:var(--txt); background:var(--hover); }
+  .notice { background:var(--card); border:1px dashed var(--dash); border-radius:12px; padding:14px 16px; color:var(--sub); margin-bottom:16px; line-height:1.65; }
+  .table { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .th, .tr { display:grid; grid-template-columns:22px minmax(170px,1.3fr) 78px minmax(170px,1fr) minmax(170px,1fr) 120px 20px; gap:18px; align-items:center; padding:0 20px; }
+  .th { height:40px; color:var(--dim); font-size:11.5px; font-weight:600; letter-spacing:.04em; border-bottom:1px solid var(--line); }
+  .acc { border-bottom:1px solid var(--line); }
+  .acc:last-child { border-bottom:0; }
+  .tr { min-height:64px; cursor:pointer; }
+  .tr:hover { background:var(--rowh); }
+  .acc.open .tr { background:var(--rowh); }
+  .who { display:flex; align-items:center; gap:12px; min-width:0; }
+  .av { width:36px; height:36px; border-radius:10px; flex:none; background:linear-gradient(135deg,var(--avfrom),var(--avto)) center/cover no-repeat;
+        display:grid; place-items:center; font-weight:600; color:var(--avtxt); }
+  .who b { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .who small { display:block; color:var(--dim); font-size:11px; margin-top:2px; }
+  .chip { justify-self:start; font-size:11.5px; padding:3px 9px; border-radius:20px; color:var(--sub); background:var(--track); white-space:nowrap; }
+  .chip.on { background:rgba(63,214,138,.12); color:var(--oktxt); }
+  .chip.cur { background:rgba(139,124,255,.16); color:var(--acctxt); }
+  .chip.cool { background:rgba(239,90,90,.13); color:var(--badtxt); }
+  .m .nums { font-weight:600; font-variant-numeric:tabular-nums; font-size:13px; margin-bottom:6px; white-space:nowrap; }
+  .m .nums span { color:var(--dim); font-weight:500; }
+  .m .line { display:flex; align-items:center; gap:8px; }
+  .bar { flex:1; height:6px; border-radius:3px; background:var(--track); overflow:hidden; max-width:150px; }
+  .bar i { display:block; height:100%; border-radius:3px; }
+  .left { font-size:11.5px; color:var(--sub); white-space:nowrap; font-variant-numeric:tabular-nums; min-width:52px; }
+  .reset { font-variant-numeric:tabular-nums; color:var(--txt2); }
+  .reset small { display:block; color:var(--dim); font-size:11px; margin-top:2px; }
+  .chev { color:var(--dim); transition:transform .15s; }
+  .acc.open .chev { transform:rotate(90deg); }
+  .none { color:var(--dim); }
+  .detail { display:none; padding:4px 20px 18px 108px; background:var(--rowh); }
+  .acc.open .detail { display:block; }
+  .dgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px 30px; margin-bottom:16px; }
+  .kv { color:var(--sub); font-size:12px; line-height:1.7; }
+  .kv b { color:var(--txt); font-weight:600; font-variant-numeric:tabular-nums; }
+  .chart-t { color:var(--sub); font-size:12px; margin-bottom:8px; }
+  .chart { display:flex; align-items:flex-end; gap:6px; height:92px; padding:8px 10px 0; background:var(--inset); border:1px solid var(--line); border-radius:10px; }
+  .col { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:4px; position:relative; }
+  .col i { width:100%; max-width:26px; background:linear-gradient(180deg,#8b7cff,#5b6cff); border-radius:4px 4px 1px 1px; min-height:3px; opacity:.85; }
+  .col:hover i { opacity:1; }
+  .col em { font-style:normal; font-size:10px; color:var(--dim); padding-bottom:4px; }
+  .col .tip { display:none; position:absolute; bottom:calc(100% - 6px); background:var(--inset); border:1px solid var(--line); padding:3px 7px; border-radius:6px; font-size:11px; white-space:nowrap; z-index:2; }
+  .col:hover .tip { display:block; }
+  .flagged .tr { opacity:.55; } .flagged .av { filter:grayscale(1); }
+  .sel { width:15px; height:15px; accent-color:var(--acc); cursor:pointer; }
+  .av.pick { cursor:pointer; position:relative; } .av.pick:hover { outline:2px solid var(--acc); outline-offset:1px; }
+  .nm { cursor:text; } .pen { color:var(--dim); font-size:12px; margin-left:6px; cursor:pointer; opacity:0; } .tr:hover .pen { opacity:1; } .pen:hover { color:var(--txt); }
+  .namebox { display:flex; align-items:center; min-width:0; }
+  .rn { font:inherit; font-size:14px; font-weight:600; color:var(--txt); background:var(--inset); border:1px solid var(--acc); border-radius:6px; padding:2px 6px; width:100%; max-width:200px; outline:none; }
+  .chip.pin { background:var(--track); color:var(--sub); margin-left:6px; font-size:10.5px; padding:1px 6px; }
+  #batch { display:none; align-items:center; gap:8px; flex-wrap:wrap; background:var(--card); border:1px solid var(--acc); border-radius:12px; padding:9px 14px; margin-bottom:12px; }
+  #batch.on { display:flex; } #batch .cnt { font-weight:600; margin-right:6px; } #batch button { padding:5px 11px; font-size:12.5px; }
+  #batch button.danger { color:var(--badtxt); border-color:var(--badtxt); } #batch .msg { color:var(--sub); font-size:12px; margin-left:auto; }
+  .acts { display:flex; gap:8px; margin-top:14px; align-items:center; }
+  .acts .upd { color:var(--dim); font-size:11.5px; margin-left:auto; }
+  .filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.filters label{font-size:12px;color:var(--sub)}select,input.groupname{font:inherit;color:var(--txt);background:var(--inset);border:1px solid var(--btnline);border-radius:7px;padding:6px 9px}.assignment{font-size:10px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;margin-left:6px;color:var(--acctxt)}.assignment-details{margin:14px 0;border-top:1px solid var(--line);padding-top:14px}.assignment-details label{font-size:12px;color:var(--sub)}.assignment-details p{font-size:12px;color:var(--sub);line-height:1.8;margin-top:8px}.pc-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--txt2);cursor:pointer;margin-left:6px}.pc-msg{font-size:12px;color:var(--sub);margin-left:6px}
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+  .tile .k{color:var(--dim);font-size:11.5px;font-weight:600;letter-spacing:.04em}
+  .tile .v{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile .s{color:var(--sub);font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stats{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+  .stats-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .stats-h h2{font-size:15px;font-weight:650;margin-right:6px}
+  .seg{display:inline-flex;background:var(--inset);border:1px solid var(--line);border-radius:9px;padding:2px}
+  .seg button{border:0;background:none;padding:5px 11px;border-radius:7px;font-size:12.5px;color:var(--sub)}
+  .seg button.on{background:var(--acc);color:#fff}
+  .stats-h input[type=date]{font:inherit;font-size:12.5px;color:var(--txt);background:var(--inset);border:1px solid var(--btnline);border-radius:7px;padding:4px 7px;color-scheme:light dark}
+  .stats-h .scope{color:var(--dim);font-size:11.5px;margin-left:auto}
+  .sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  .sgrid div{background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+  .sgrid span{display:block;color:var(--dim);font-size:11px}
+  .sgrid b{display:block;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sbody{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+  .chart.wide{height:170px;gap:2px}
+  .chart.wide .col i{max-width:22px}
+  .chart.wide .col em{font-size:9.5px}
+  .chart.wide .col i.zero{opacity:.35}
+  .rank{display:flex;flex-direction:column;gap:8px}
+  .rank .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px}
+  .rank .r .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt2)}
+  .rank .r .val{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--sub)}
+  .rank .r .b{grid-column:1/-1;height:5px;border-radius:3px;background:var(--track);overflow:hidden;margin-top:-4px}
+  .rank .r .b i{display:block;height:100%;background:linear-gradient(90deg,#8b7cff,#5b6cff);border-radius:3px}
+  .snote{color:var(--dim);font-size:11px;margin-top:10px;line-height:1.6}
+  @media (max-width:900px){.tiles,.sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.sbody{grid-template-columns:1fr}}
+</style></head>
+<body>
+  <div class="head">
+    <div><h1>账号总览</h1><div class="hint">读自 Hark 页面的 harkTokens · 每 5 分钟自动刷新 · 点一行看每日用量 · 点头像换头像，双击名字改名，勾选后可批量操作</div></div>
+    <div class="grow"></div>
+    <button id="refresh">刷新全部</button>
+  </div>
+  <div id="notice"></div>
+  <div class="tiles" id="tiles"></div>
+  <section class="stats" aria-label="Token 用量统计">
+    <div class="stats-h"><h2>Token 用量统计</h2>
+      <div class="seg" id="range"><button data-r="today">今天</button><button data-r="7">近 7 天</button><button data-r="30">近 30 天</button><button data-r="month">本月</button><button data-r="custom">自定义</button></div>
+      <span id="custom" hidden><input type="date" id="from" aria-label="开始日期"> 至 <input type="date" id="to" aria-label="结束日期"></span>
+      <span class="scope" id="scope"></span></div>
+    <div id="stats"></div>
+  </section>
+  <div class="filters"><label>显示分组 <select id="group-filter" aria-label="按显示分组筛选"></select></label><label>协作分工 <select id="assignment-filter" aria-label="按协作分工筛选"><option value="">全部账号</option><option value="independent">独立工作</option><option value="master">主控账号</option><option value="worker">工作账号</option></select></label><span class="grow"></span><button id="brain-open">管理协作组</button></div>
+  <div class="filters"><input class="groupname" id="new-group" placeholder="新分组名称" maxlength="20" aria-label="新分组名称"><button id="group-create">新建分组</button><span class="hint">显示分组只整理左侧账号列表。协作组单独设置，可从任意显示分组选择成员。</span><span id="permission-msg" role="status"></span></div>
+  <div id="batch"><span class="cnt" id="bcnt"></span>
+    <select id="batch-group" aria-label="批量移动到分组"></select><button data-b="group-move">移动到分组</button>
+    <button data-b="sleep">立即休眠</button><button data-b="pin">设为常驻</button><button data-b="unpin">取消常驻</button>
+    <button data-b="autosync-on" title="用各账号自己的 Hark 资料更新昵称和头像">开启自动同步昵称头像</button><button data-b="autosync-off">关闭自动同步</button>
+    <button data-b="flag">标记不可用</button><button data-b="unflag">取消不可用</button>
+    <button class="danger" data-b="delete">批量删除…</button><button class="ghost" data-b="clear">取消选择</button><span class="msg" id="bmsg"></span></div>
+  <div class="table">
+    <div class="th"><input type="checkbox" class="sel" id="selall" title="全选"><span>账号</span><span>状态</span><span>总池（pool）</span><span>日额度（daily）</span><span>日额度重置</span><span></span></div>
+    <div id="rows"></div>
+  </div>
+<script>
+  window.onerror = (m, s, l) => api.send('log', `dashboard: ${m} @${l}`);
+  const nf = n => n == null ? '—' : Number(n).toLocaleString('zh-CN');
+  // 大数用 K / M / B（千 / 百万 / 十亿），不用「万」「亿」
+  const wan = n => { if (n == null || !isFinite(n)) return '—'; const a = Math.abs(n), f = (v, d) => +v.toFixed(d);
+    return a >= 1e9 ? f(n / 1e9, 2) + 'B' : a >= 1e6 ? f(n / 1e6, a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2) + 'M' : a >= 1e3 ? f(n / 1e3, a >= 1e5 ? 0 : 1) + 'K' : String(Math.round(n)); };
+  const pctLeft = (u, l) => l ? Math.max(0, Math.min(100, (l - u) / l * 100)) : 0;
+  const color = left => left > 40 ? 'var(--acc)' : left > 15 ? 'var(--warn)' : 'var(--bad)';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const open = new Set(), picked = new Set();
+  let editing = null;
+  const assignmentNames={independent:'独立',master:'主控',worker:'工作'};
+  const groupOf=(s,a)=>(s.groups||[]).find(g=>g.id===a.groupId);
+  const teamsOf=(s,a)=>(s.brain?.teams||[]).filter(t=>t.memberIds?.includes(a.id));
+  const assignmentOf=(s,a)=>{if(a.collaborationRole)return a.collaborationRole;const teams=teamsOf(s,a).filter(t=>t.enabled&&!a.flag);return teams.some(t=>t.masterIds?.includes(a.id))?'master':teams.length?'worker':'independent';};
+  const groupOptions=(s,selected='')=>(s.groups||[]).map(g=>`<option value="${esc(g.id)}"${g.id===selected?' selected':''}>${esc(g.name)}</option>`).join('');
+  const visibleAccounts=s=>s.accounts.filter(a=>(!document.getElementById('assignment-filter').value||assignmentOf(s,a)===document.getElementById('assignment-filter').value)&&(!document.getElementById('group-filter').value||(document.getElementById('group-filter').value==='__ungrouped'?!a.groupId:a.groupId===document.getElementById('group-filter').value)));
+  function at(iso) { const t = new Date(iso); return isNaN(t) ? '—' : t.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }); }
+  function left(iso) {
+    if (!iso) return '';
+    const d = new Date(iso) - Date.now();
+    if (d <= 0) return '已到，刷新后更新';
+    const h = Math.floor(d / 3.6e6), m = Math.floor(d % 3.6e6 / 6e4);
+    return h >= 24 ? `${Math.floor(h / 24)} 天 ${h % 24} 小时后` : `${h} 小时 ${m} 分后`;
+  }
+  function ago(ts) { const m = Math.round((Date.now() - ts) / 6e4); return m < 1 ? '刚刚' : m < 60 ? `${m} 分钟前` : m < 1440 ? `${Math.round(m / 60)} 小时前` : `${Math.round(m / 1440)} 天前`; }
+  function meter(used, limit, outText = '已用完') {
+    const l = pctLeft(used, limit), over = used >= limit;
+    return `<div class="m"><div class="nums">${outText !== '已用完' ? '日额度不可用' : `${wan(used)} <span>/ ${wan(limit)}</span>`}</div>
+      <div class="line"><div class="bar"><i style="width:${over ? 100 : 100 - l}%;background:${over ? 'var(--bad)' : color(l)}"></i></div>
+      <span class="left" style="${over ? 'color:var(--bad)' : l <= 15 ? 'color:var(--warn)' : ''}">${over ? outText : '剩 ' + Math.round(l) + '%'}</span></div></div>`;
+  }
+  function chart(h) {
+    h = h.slice(-14);
+    if (!h.length) return '<div class="chart-t">每日用量：还没有记录，过一天就会出现</div>';
+    const max = Math.max(...h.map(x => x.v), 1);
+    return `<div class="chart-t">最近 ${h.length} 天每日用量</div><div class="chart">` + h.map(x => {
+      const d = new Date(new Date(x.k).getTime() - 864e5);
+      const lab = isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}`;
+      return `<div class="col"><span class="tip">${lab}：${nf(x.v)} tokens</span><i style="height:${Math.max(3, x.v / max * 78)}%"></i><em>${lab}</em></div>`;
+    }).join('') + '</div>';
+  }
+
+  // ---------- 汇总卡片与 Token 用量统计 ----------
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dayOf = k => { const d = new Date(new Date(k).getTime() - 864e5); return isNaN(d) ? '' : ymd(d); }; // 记录以「日额度重置时间」为键，往前推 24 小时就是这一天开始的日期
+  const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+  let range = localStorage.getItem('dash-range') || '7';
+  const today = () => ymd(new Date());
+  function span() {
+    const t = today();
+    if (range === 'today') return [t, t];
+    if (range === 'month') return [t.slice(0, 8) + '01', t];
+    if (range === 'custom') {
+      let f = document.getElementById('from').value || addDays(t, -6), e = document.getElementById('to').value || t;
+      if (f > e) [f, e] = [e, f];
+      return [f, e];
+    }
+    return [addDays(t, -(+range || 7) + 1), t];
+  }
+  function tiles(s, accs) {
+    let used = 0, avail = 0, pool = 0, ok = 0, read = 0;
+    for (const a of accs) {
+      const q = a.quota; if (!q) continue; read++;
+      used += q.dailyUsed || 0;
+      if (a.flag) continue;
+      const e = Math.max(0, Math.min(q.dailyLimit - q.dailyUsed, q.poolLimit ? q.poolLimit - q.poolUsed : Infinity));
+      avail += e; if (e > 0) ok++;
+      if (q.poolLimit) pool += Math.max(0, q.poolLimit - q.poolUsed);
+    }
+    document.getElementById('tiles').innerHTML = [
+      ['今日已用', wan(used), `${read} 个账号有读数`],
+      ['今日还能用', wan(avail), '取日额度与总池中较少的一项'],
+      ['总池剩余', wan(pool), '不含标记不可用的账号'],
+      ['可用账号', `${ok} / ${accs.length}`, '今天还有额度且未标记不可用']
+    ].map(([k, v, t]) => `<div class="tile"><div class="k">${k}</div><div class="v" title="${esc(v)}">${v}</div><div class="s">${t}</div></div>`).join('');
+  }
+  function stats(s, accs) {
+    for (const b of document.querySelectorAll('#range button')) b.classList.toggle('on', b.dataset.r === range);
+    document.getElementById('custom').hidden = range !== 'custom';
+    const [from, to] = span();
+    const days = []; for (let d = from; d <= to && days.length < 400; d = addDays(d, 1)) days.push(d);
+    const perDay = Object.fromEntries(days.map(d => [d, 0])), perAcc = [];
+    for (const a of accs) {
+      let sum = 0;
+      for (const x of a.history || []) { const d = dayOf(x.k); if (d in perDay) { perDay[d] += x.v; sum += x.v; } }
+      if (sum > 0) perAcc.push([a.name, sum]);
+    }
+    perAcc.sort((x, y) => y[1] - x[1]);
+    const total = perAcc.reduce((n, x) => n + x[1], 0);
+    const peak = days.reduce((m, d) => perDay[d] > (m ? perDay[m] : 0) ? d : m, '');
+    const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+    document.getElementById('scope').textContent = `${md(from)} – ${md(to)} · 统计 ${accs.length} 个账号（跟随下方分组筛选）`;
+    // 每根柱子一段：多天按天，「今天」按 2 小时一段共 12 根；没用量的段也画出来，只是高度为 0
+    let cols = days.map(d => ({ label: md(d), tip: md(d), v: perDay[d] }));
+    if (days.length === 1) {
+      const slots = Array(12).fill(0); let start = null;
+      for (const a of accs) for (const [k, b] of Object.entries(a.hourly || {})) {
+        if (dayOf(k) !== days[0]) continue;
+        start ??= new Date(k).getTime() - 864e5;
+        let prev = 0; // 每段的用量 = 这段结束时读到的已用 − 上一段的
+        for (let i = 0; i < 12; i++) { const c = Math.max(prev, b[i] || 0); slots[i] += c - prev; prev = c; }
+      }
+      const hm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+      const base = start ?? new Date(days[0] + 'T00:00:00').getTime();
+      cols = slots.map((v, i) => ({ label: hm(base + i * 72e5), tip: `${hm(base + i * 72e5)}–${hm(base + (i + 1) * 72e5)}`, v }));
+    }
+    const max = Math.max(...cols.map(c => c.v), 1), every = Math.ceil(cols.length / 16);
+    const bars = `<div class="chart wide">` + cols.map((c, i) => `<div class="col"><span class="tip">${c.tip}：${nf(c.v)} tokens</span><i class="${c.v ? '' : 'zero'}" style="height:${c.v ? Math.max(3, c.v / max * 74) : 0}%"></i><em>${(i % every === 0 && cols.length - 1 - i > every / 2) || i === cols.length - 1 ? c.label : '&nbsp;'}</em></div>`).join('') + '</div>';
+    const rank = perAcc.length ? perAcc.slice(0, 8).map(([n, v]) => `<div class="r"><span class="n" title="${esc(n)}">${esc(n)}</span><span class="val" title="${nf(v)} tokens">${wan(v)} · ${Math.round(v / total * 100)}%</span><div class="b"><i style="width:${v / perAcc[0][1] * 100}%"></i></div></div>`).join('') + (perAcc.length > 8 ? `<div class="snote">另有 ${perAcc.length - 8} 个账号</div>` : '')
+      : '<div class="snote">这个区间还没有用量记录。</div>';
+    document.getElementById('stats').innerHTML = `<div class="sgrid">
+        <div><span>累计消耗</span><b title="${nf(total)} tokens">${wan(total)}</b></div>
+        <div><span>日均</span><b>${wan(total / days.length)}</b></div>
+        <div><span>最多的一天</span><b>${peak ? `${md(peak)} · ${wan(perDay[peak])}` : '—'}</b></div>
+        <div><span>有用量的账号</span><b>${perAcc.length}</b></div></div>
+      <div class="sbody"><div><div class="chart-t">${days.length === 1 ? '今天每 2 小时' : '每日合计'}</div>${bars}</div><div><div class="chart-t">各账号占比</div><div class="rank">${rank}</div></div></div>
+      <div class="snote">按各账号每天读到的最高「日额度已用」累加，单位 tokens。账号当天没被打开过就没有读数，最近约 13 个月的记录会保留。</div>`;
+  }
+  document.getElementById('range').onclick = e => { const b = e.target.closest('button'); if (!b) return; range = b.dataset.r; localStorage.setItem('dash-range', range);
+    if (range === 'custom') { const f = document.getElementById('from'), t = document.getElementById('to'); if (!t.value) t.value = today(); if (!f.value) f.value = addDays(t.value, -6); }
+    if (last) render(last); };
+  for (const id of ['from', 'to']) document.getElementById(id).onchange = () => last && render(last);
+  let last = null;
+  function render(s) {
+    last = s;
+    if (editing) return; // 正在改名：先不重画，改完再刷新
+    if(document.activeElement?.matches('[data-account-group]'))return;
+    const ids = new Set(s.accounts.map(a => a.id));
+    for (const id of [...picked]) if (!ids.has(id)) picked.delete(id);
+    applyLook(s);
+    for(const id of ['group-filter','batch-group']){const el=document.getElementById(id),sig=JSON.stringify((s.groups||[]).map(g=>[g.id,g.name]));if(el.dataset.sig!==sig){const value=el.value;el.innerHTML=(id==='group-filter'?'<option value="">全部分组</option><option value="__ungrouped">未分组</option>':'<option value="">未分组</option>')+groupOptions(s);if([...el.options].some(o=>o.value===value))el.value=value;el.dataset.sig=sig;}}
+    document.getElementById('notice').innerHTML = s.hasQuotaUrl ? '' :
+      '<div class="notice">还没读到额度：在左侧点开任意一个账号并登录，程序会自动从页面请求里读到额度。</div>';
+    const accs = visibleAccounts(s).sort((x, y) => !!x.flag - !!y.flag); // 标记不可用的排最后
+    tiles(s, accs); stats(s, accs);
+    document.getElementById('rows').innerHTML = accs.map(a => {
+      const q = a.quota;
+      const poolOut = q && q.poolLimit && q.poolUsed >= q.poolLimit, dayOut = q && q.dailyUsed >= q.dailyLimit;
+      const eff = q ? Math.max(0, Math.min(q.dailyLimit - q.dailyUsed, q.poolLimit ? q.poolLimit - q.poolUsed : Infinity)) : 0;
+      const chip = a.flag ? `<span class="chip cool">不可用</span>` : poolOut ? '<span class="chip cool">池已用尽</span>' : dayOut ? '<span class="chip cool">今日用完</span>' : s.current === a.id ? '<span class="chip cur">当前</span>' : a.alive ? '<span class="chip on">运行中</span>' : '<span class="chip">休眠</span>';
+      const av = a.avatar ? `<div class="av pick" data-av="${a.id}" title="点击更换头像" style="background-image:url('${a.avatar}')"></div>` : `<div class="av pick" data-av="${a.id}" title="点击更换头像">${esc([...a.name][0] || '?')}</div>`;
+      const row = `<div class="tr" data-t="${a.id}"><input type="checkbox" class="sel" data-s="${a.id}"${picked.has(a.id) ? ' checked' : ''}><div class="who">${av}<div style="min-width:0"><div class="namebox"><b class="nm" data-n="${a.id}" title="双击重命名">${esc(a.name)}</b><span class="pen" data-e="${a.id}" title="重命名">✎</span>${a.pinned ? '<span class="chip pin">常驻</span>' : ''}${a.pcKey ? '<span class="chip pin" title="已本地连接">电脑</span>' : ''}</div><small>显示分组：${esc(groupOf(s,a)?.name||'未分组')}</small><small>${a.flag ? `<span style="color:var(--badtxt)">⚠ ${esc(a.flag)}</span> · ` : ''}${q ? `今日可用 <b style="font-size:11px;color:${a.flag || poolOut || dayOut ? 'var(--badtxt)' : color(eff / q.dailyLimit * 100)}">${wan(eff)}</b> · ${ago(q.at)}` : '未读取'}</small></div></div>${chip}` +
+        (q ? `${meter(q.poolUsed, q.poolLimit)}${poolOut ? meter(1, 1, '池已用尽') : meter(q.dailyUsed, q.dailyLimit)}<div class="reset">${at(q.dailyResetsAt)}<small>${left(q.dailyResetsAt)}</small></div>`
+           : `<span class="none">—</span><span class="none">打开一次即可读取</span><span class="none">—</span>`) +
+        `<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>`;
+      const detail = `<div class="detail"><div class="assignment-details"><label>显示分组 <select data-account-group="${a.id}"><option value="">未分组</option>${groupOptions(s,a.groupId)}</select></label><p>只改变账号在左侧列表中的位置，不影响协作关系。</p><p><b>协作组</b><br>${teamsOf(s,a).length?teamsOf(s,a).map(t=>`${esc(t.name)} · ${t.masterIds?.includes(a.id)?'主控':'工作'} · ${t.enabled?'已开启':'已关闭'}`).join('<br>'):'未加入协作组，独立工作。'}</p><button class="ghost" data-collaboration>管理协作组</button></div>` + (q ? `<div class="dgrid">
+          <div class="kv">日额度 剩余 <b>${nf(q.dailyLimit - q.dailyUsed)}</b><br>已用 ${nf(q.dailyUsed)} / ${nf(q.dailyLimit)}<br>重置 ${at(q.dailyResetsAt)}（${left(q.dailyResetsAt)}）</div>
+          <div class="kv">总池 剩余 <b>${nf(q.poolLimit - q.poolUsed)}</b><br>已用 ${nf(q.poolUsed)} / ${nf(q.poolLimit)}<br>重置 ${at(q.poolResetsAt)}（${left(q.poolResetsAt)}）</div>
+        </div>${chart(a.history)}` : '<div class="kv">还没有数据，打开这个账号一次就会自动读取。</div>') +
+        `<div class="acts"><button class="pri" data-o="${a.id}">打开</button><button data-r="${a.id}">刷新额度</button><label class="pc-toggle" title="开启后为此账号创建本地连接；关闭后取消对应电脑操作授权"><input type="checkbox" data-pc="${a.id}"${a.pcKey ? ' checked' : ''}${s.pcLink?.busy?.includes(a.id) ? ' disabled' : ''}> 本地连接</label><span class="pc-msg" data-pcmsg="${a.id}" role="status"></span></div></div>`;
+      return `<div class="acc${open.has(a.id) ? ' open' : ''}${a.flag ? ' flagged' : ''}" id="acc-${a.id}">${row.replace('</b><span class="pen"', `</b><span class="assignment">${esc(assignmentNames[assignmentOf(s,a)])}</span><span class="pen"`)}${detail}</div>`;
+    }).join('');
+    syncBatch();
+  }
+  function syncBatch() {
+    const n = picked.size, visible = last ? visibleAccounts(last) : [], all = visible.length, visiblePicked=visible.filter(a=>picked.has(a.id)).length;
+    document.getElementById('batch').classList.toggle('on', n > 0);
+    document.getElementById('bcnt').textContent = `已选 ${n} 个`;
+    const sa = document.getElementById('selall');
+    sa.checked = all > 0 && visiblePicked === all; sa.indeterminate = visiblePicked > 0 && visiblePicked < all;
+  }
+  function startRename(id) {
+    const b = document.querySelector(`.nm[data-n="${id}"]`); if (!b || editing) return;
+    const a = last.accounts.find(x => x.id === id); if (!a) return;
+    editing = id;
+    const inp = document.createElement('input'); inp.className = 'rn'; inp.value = a.name; inp.maxLength = 20;
+    b.replaceWith(inp); inp.focus(); inp.select();
+    let done = false;
+    const finish = save => {
+      if (done) return; done = true; editing = null;
+      const v = inp.value.trim();
+      if (save && v && v !== a.name) api.send('rename', { id, name: v });
+      render(last);
+    };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } e.stopPropagation(); };
+    inp.onblur = () => finish(true);
+    inp.onclick = e => e.stopPropagation();
+  }
+  document.getElementById('rows').ondblclick = e => { const n = e.target.closest('.nm'); if (n) { e.preventDefault(); startRename(n.dataset.n); } };
+  document.getElementById('selall').onchange = e => {
+    if(last)visibleAccounts(last).forEach(a=>e.target.checked?picked.add(a.id):picked.delete(a.id));
+    render(last);
+  };
+  document.getElementById('batch').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const op = b.dataset.b, msg = document.getElementById('bmsg');
+    if (op === 'clear') { picked.clear(); return render(last); }
+    if(op==='group-move'){const groupId=document.getElementById('batch-group').value;for(const accountId of picked)api.send('group',{op:'move',accountId,groupId});msg.textContent=`已移动 ${picked.size} 个账号`;return;}
+    const r = await api.invoke('dash-batch', { op, ids: [...picked] });
+    if (!r) return;
+    if (op === 'delete' && r.ok) picked.clear();
+    msg.textContent = r.canceled ? '已取消' : `${b.textContent.replace('…', '')}：${r.n} 个`;
+    setTimeout(() => msg.textContent = '', 2500);
+    if (last) render(last);
+  };
+  document.getElementById('rows').onclick = async e => {
+    if(e.target.closest('[data-collaboration]'))return api.send('show','mcp-collaboration');
+    if(e.target.closest('.assignment-details'))return;
+    const pc = e.target.closest('[data-pc]');
+    if (pc) {
+      const id = pc.dataset.pc, on = pc.checked, msg = document.querySelector(`[data-pcmsg="${id}"]`);
+      pc.disabled = true; if (msg) msg.textContent = on ? '正在生成密钥…' : '正在撤销…';
+      const r = await api.invoke('pc-link', { op: 'account', id, on });
+      const m = document.querySelector(`[data-pcmsg="${id}"]`);
+      if (!r?.ok) { pc.checked = !on; if (m) m.textContent = r?.canceled ? '' : (r?.msg || '操作失败'); }
+      else if (m) m.textContent = r.msg || '';
+      pc.disabled = false; return;
+    }
+    if (e.target.closest('.pc-toggle')) return;
+    const cb = e.target.closest('.sel');
+    if (cb) { cb.checked ? picked.add(cb.dataset.s) : picked.delete(cb.dataset.s); return syncBatch(); }
+    const avb = e.target.closest('[data-av]');
+    if (avb) return api.send('avatar', avb.dataset.av);
+    const pen = e.target.closest('[data-e]');
+    if (pen) return startRename(pen.dataset.e);
+    if (e.target.closest('.nm, .rn')) return; // 点名字不展开（双击改名）
+    const b = e.target.closest('button');
+    if (b?.dataset.o) return api.send('show', b.dataset.o);
+    if (b?.dataset.r) {
+      b.textContent = '刷新中…';
+      const ok = await api.invoke('refresh-quota', b.dataset.r);
+      b.textContent = ok ? '已刷新 ✓' : '先打开这个账号';
+      setTimeout(() => last && render(last), 1500);
+      return;
+    }
+    const tr = e.target.closest('.tr');
+    if (tr) { const id = tr.dataset.t; open.has(id) ? open.delete(id) : open.add(id); document.getElementById('acc-' + id).classList.toggle('open'); }
+  };
+  document.getElementById('refresh').onclick = async e => {
+    const b = e.currentTarget; b.textContent = '刷新中…';
+    const n = await api.invoke('refresh-quota');
+    b.textContent = `已刷新 ${n} 个`;
+    setTimeout(() => b.textContent = '刷新全部', 2000);
+  };
+  document.getElementById('brain-open').onclick=()=>api.send('show','mcp-collaboration');
+  for(const id of ['assignment-filter','group-filter'])document.getElementById(id).onchange=()=>{picked.clear();render(last);};
+  document.getElementById('group-create').onclick=()=>{const input=document.getElementById('new-group'),name=input.value.trim();if(!name)return;api.send('group',{op:'create',name});input.value='';document.getElementById('permission-msg').textContent='显示分组已创建，不会改变协作关系。';};
+  document.getElementById('rows').onchange=e=>{const select=e.target.closest('[data-account-group]');if(select)api.send('group',{op:'move',accountId:select.dataset.accountGroup,groupId:select.value});};
+  api.on('state', s => { if (!document.hidden) render(s); else last = s; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && last) render(last); });
+  setInterval(() => !document.hidden && last && render(last), 30000);
+  api.send('ready');
+</script>
+</body></html>

@@ -1,0 +1,146 @@
+{
+  "name": "hark-tabs",
+  "version": "0.15.2",
+  "description": "Hark 多账号标签页（手动切换，低占用）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/approvals.test.js test/brain.test.js test/local.test.js test/model.test.js test/transport.test.js test/registration.test.js test/registration-token-types.test.js test/registration-token-browser.test.js test/mcp-access.test.js test/mcp-gateway.test.js test/mcp-command.test.js test/pc-link.test.js test/pc-workspaces.test.js test/handoff.test.js test/handoff-storage.test.js test/task-notifications.test.js test/task-notification-transport.test.js test/phone-sync.test.js test/groups.test.js test/port-owner.test.js test/codex-bridge.test.js test/agy-bridge.test.js test/agy-quota.test.js test/agent-relay.test.js test/file-preview.test.js test/fx-live-sync.test.js test/zcode-bridge.test.js test/local-agents.test.js test/md.test.js test/themes.test.js test/gh-console.test.js test/github-tools.test.js test/hark-repaint.test.js test/storage-clean.test.js test/hub-store.test.js test/hub-quota.test.js test/hub-tools.test.js test/hub-claude.test.js test/hark-ink.test.js test/perf-snapshot.test.js test/pc-link-hub-prompt.test.js",
+    "dist": "electron-builder --win --x64 --publish never",
+    "test:ui": "node test/run-ui.cjs"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.smile.harktabs.pc",
+    "productName": "HarkTabs",
+    "copyright": "Copyright (c) 2026 SmileElaina",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "brain-*.js",
+      "mcp-access.js",
+      "mcp-credentials.js",
+      "mcp-command.js",
+      "pc-link.js",
+      "pc-workspaces.js",
+      "pc-confirm.js",
+      "github-tools.js",
+      "hub-*.js",
+      "storage-clean.js",
+      "hark-repaint.js",
+      "account-groups.js",
+      "port-owner.js",
+      "phone-sync.js",
+      "approvals.js",
+      "codex-bridge.js",
+      "agy-bridge.js",
+      "agent-relay.js",
+      "file-preview.js",
+      "media-viewer.js",
+      "zcode-bridge.js",
+      "local-agents.js",
+      "md.js",
+      "gh-console.js",
+      "sqlite-read.js",
+      "hark-mcp/**",
+      "preload.js",
+      "themes.js",
+      "look.js",
+      "theme.css",
+      "fx.css",
+      "fx-live.js",
+      "hark-ink.js",
+      "perf-snapshot.js",
+      "fx/**",
+      "*.html",
+      "icon.png",
+      "icon.ico",
+      "fonts/**",
+      "registration-*.js"
+    ],
+    "asarUnpack": [
+      "fonts/LXGWWenKaiScreen-subset.ttf"
+    ],
+    "extraResources": [
+      {
+        "from": "HarkMCP",
+        "to": "HarkMCP",
+        "filter": [
+          "hark_mcp.py",
+          "requirements.txt",
+          "start.bat"
+        ]
+      }
+    ],
+    "extraFiles": [
+      {
+        "from": "MCP_GUIDE.md",
+        "to": "MCP使用说明.md"
+      },
+      {
+        "from": "RELEASE_NOTES.md",
+        "to": "RELEASE_NOTES.md"
+      }
+    ],
+    "publish": null,
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "HarkTabs-${version}-portable.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "HarkTabs",
+      "installerLanguages": [
+        "zh_CN"
+      ],
+      "language": "2052",
+      "multiLanguageInstaller": false,
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "uninstallDisplayName": "HarkTabs",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "include": "build/installer.nsh",
+      "artifactName": "HarkTabs-Setup-${version}.${ext}"
+    }
+  },
+  "author": "SmileElaina",
+  "license": "MIT",
+  "homepage": "https://github.com/SmileElaina/HarkTabs#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SmileElaina/HarkTabs.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SmileElaina/HarkTabs/issues"
+  },
+  "dependencies": {
+    "imapflow": "^2.10.2",
+    "mailparser": "^3.14.2",
+    "qrcode-generator": "^2.0.4"
+  }
+}

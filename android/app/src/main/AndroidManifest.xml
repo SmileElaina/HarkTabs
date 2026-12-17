@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- v0.4.0：任务通知、后台保活（v0.5.5 起去掉了应用内更新和安装权限） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="com.vivo.notification.permission.BADGE_ICON" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="false"
+        android:theme="@style/Theme.HarkTabs">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- v0.5.2：不做验证，只让 HarkTabs 出现在“打开方式”里（关掉官方 Hark 应用的“打开支持的链接”后可选） -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="hark.com" />
+                <data android:host="*.hark.com" />
+            </intent-filter>
+            <!-- v0.5.3：电脑同步配对链接 harktabs://pair?...（电脑上显示的二维码，用系统相机扫码后打开） -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="harktabs" android:host="pair" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".QuotaActivity" android:exported="false" />
+        <activity android:name=".StatusLogActivity" android:exported="false" />
+        <activity android:name=".NetLogActivity" android:exported="false" />
+        <!-- Codex 远控（P1）：会话列表、会话详情；全原生 View，字号跟随系统 -->
+        <activity
+            android:name=".CodexActivity"
+            android:exported="false"
+            android:theme="@style/Theme.HarkTabs.Codex" />
+        <activity
+            android:name=".CodexThreadActivity"
+            android:exported="false"
+            android:theme="@style/Theme.HarkTabs.Codex"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the user's signed-in web pages alive so task-complete notifications can be delivered" />
+        </service>
+
+    </application>
+</manifest>

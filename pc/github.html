@@ -1,0 +1,283 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<script src="gh-console.js"></script>
+<!-- GitHub 控制台：所有 GitHub 账号一览。登录信息 / 摘要由主进程用各账号分区读取，这里只拿到显示用的结果 -->
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-size:14px; background:var(--bg); color:var(--txt); padding:26px 32px 40px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  .head { display:flex; align-items:center; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
+  h1 { font-size:21px; font-weight:650; letter-spacing:.01em; }
+  .hint { color:var(--sub); font-size:12px; margin-top:4px; }
+  .grow { flex:1; }
+  button, select { font:inherit; }
+  button { background:var(--btn); color:var(--txt); border:1px solid var(--btnline); border-radius:9px; padding:7px 14px; cursor:pointer; }
+  button:hover { background:var(--btnh); }
+  button:focus-visible, select:focus-visible, .card:focus-visible, .stat:focus-visible, .lk:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.pri { background:var(--acc); border-color:var(--acc); color:#fff; } button.pri:hover { filter:brightness(1.08); }
+  button.ghost { background:none; border-color:transparent; color:var(--sub); padding:5px 9px; font-size:12.5px; } button.ghost:hover:not(:disabled) { color:var(--txt); background:var(--hover); }
+  button.danger:hover:not(:disabled) { color:var(--badtxt); }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:sp .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .banner { display:none; background:var(--card); border:1px solid var(--badtxt); color:var(--badtxt); border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:13px; }
+  .banner.on { display:block; }
+  #grid { display:block; }
+  /* 两列网格，左右各一张卡片；align-items:start：同一行一张展开一张折叠时，折叠的那张不被拉高 */
+  #cards { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; align-items:start; }
+  @media (max-width:760px) { #cards { grid-template-columns:minmax(0, 1fr); } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 16px 12px; display:flex; flex-direction:column; gap:12px; min-width:0; outline:none; }
+  .card.cur { border-color:var(--acc); }
+  .card.sleep .av { filter:grayscale(.9); opacity:.7; }
+  .top { display:flex; align-items:center; gap:12px; min-width:0; }
+  .av { width:42px; height:42px; border-radius:11px; flex:none; background:linear-gradient(135deg,var(--avfrom),var(--avto)); display:grid; place-items:center;
+        font-weight:650; color:var(--avtxt); font-size:16px; overflow:hidden; }
+  .av img { width:100%; height:100%; object-fit:cover; display:block; }
+  .who { min-width:0; flex:1; }
+  .who b { font-size:15px; font-weight:650; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .who small { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--sub); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .who small i { width:7px; height:7px; border-radius:50%; background:var(--dim); flex:none; }
+  .who small.in { color:var(--oktxt); } .who small.in i { background:var(--ok); }
+  .who small.out i { background:var(--warn); }
+  .chips { display:flex; gap:5px; flex:none; }
+  .chip { font-size:11px; padding:3px 8px; border-radius:20px; color:var(--sub); background:var(--track); white-space:nowrap; }
+  .chip.on { background:rgba(63,214,138,.13); color:var(--oktxt); }
+  .chip.cur { background:rgba(139,124,255,.16); color:var(--acctxt); }
+  .stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+  .stat { background:var(--inset); border:1px solid var(--line); border-radius:10px; padding:8px 11px; cursor:pointer; text-align:left; color:var(--txt); }
+  .stat:hover { border-color:var(--btnline); background:var(--hover); }
+  .stat b { display:block; font-size:18px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .stat span { display:block; font-size:11px; color:var(--dim); margin-top:1px; }
+  .stat.zero b { color:var(--sub); }
+  .stat.hot b { color:var(--acctxt); }
+  .note { background:var(--inset); border:1px dashed var(--dash); border-radius:10px; padding:10px 12px; color:var(--sub); font-size:12.5px; line-height:1.6;
+          display:flex; align-items:center; gap:10px; }
+  .note .grow { min-width:0; }
+  .links { display:flex; flex-wrap:wrap; gap:6px; }
+  .lk { font-size:12px; color:var(--txt2); background:none; border:1px solid var(--line); border-radius:7px; padding:4px 9px; cursor:pointer; }
+  .lk:hover { background:var(--hover); color:var(--txt); border-color:var(--btnline); }
+  .meta { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--dim); }
+  .meta .kb { font-size:11px; color:var(--dim); border:1px solid var(--line); border-radius:5px; padding:1px 6px; }
+  .foot { display:flex; align-items:center; gap:2px; flex-wrap:nowrap; border-top:1px solid var(--line); padding-top:10px; white-space:nowrap; }
+  .meta select { font-size:12px; color:var(--txt); background:var(--inset); border:1px solid var(--btnline); border-radius:7px; padding:4px 6px; max-width:200px; }
+  .add { border:1px dashed var(--dash); border-radius:14px; background:none; color:var(--sub); min-height:150px; display:grid; place-items:center; gap:6px; cursor:pointer; font-size:14px; }
+  .add:hover { color:var(--txt); border-color:var(--acc); background:var(--hover); }
+  .add small { display:block; color:var(--dim); font-size:12px; margin-top:4px; }
+  .skel { display:inline-block; width:34px; height:16px; border-radius:5px; background:var(--track); animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.45; } }
+  .keys { margin-top:22px; color:var(--dim); font-size:12px; line-height:1.9; }
+  kbd { font:11px/1 var(--font); border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:2px 5px; color:var(--sub); background:var(--card); }
+  .empty { grid-column:1/-1; text-align:center; color:var(--sub); padding:40px 0; }
+  /* 排序与折叠：所有账号同样的卡片；前两个默认展开，其余默认折叠（只有头部），点头部展开 / 收起；拖动时有放置指示线 */
+  .card { position:relative; }
+  .grip { flex:none; width:12px; color:var(--dim); cursor:grab; font-size:13px; line-height:1; letter-spacing:-2px; opacity:.55; user-select:none; }
+  .item:hover .grip { opacity:1; }
+  .item.dragging { opacity:.4; }
+  .item.drop-before::before, .item.drop-after::before { content:''; position:absolute; background:var(--acc); border-radius:3px; pointer-events:none; z-index:2; box-shadow:0 0 0 3px rgba(123,104,238,.18); }
+  .item.drop-before::before { left:-9px; top:6px; bottom:6px; width:4px; }
+  .item.drop-after::before { right:-9px; top:6px; bottom:6px; width:4px; }
+  .top[data-toggle] { cursor:pointer; border-radius:10px; }
+  .card.fold { padding:12px 14px 12px 16px; }
+  .card.fold:hover { border-color:var(--btnline); }
+  .card.fold .top { gap:10px; }
+  .top button.pri { padding:5px 14px; font-size:12.5px; flex:none; }
+  .badge { min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:var(--acc); color:#fff; font-size:11px; font-weight:650; display:inline-grid; place-items:center; font-variant-numeric:tabular-nums; flex:none; }
+  .chev { color:var(--dim); font-size:12px; width:14px; text-align:center; flex:none; transition:transform .15s; }
+  .card.open .chev { transform:rotate(180deg); }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 14px;
+           font-size:12.5px; color:var(--txt2); box-shadow:0 6px 24px rgba(0,0,0,.18); opacity:0; pointer-events:none; transition:opacity .2s; }
+  #toast.on { opacity:1; }
+</style></head>
+<body>
+  <div class="head">
+    <div><h1>GitHub 控制台</h1><div class="hint" id="hint">读取中…</div></div>
+    <div class="grow"></div>
+    <button id="refresh" title="重新读取所有账号的登录状态和摘要（不打开页面）">刷新摘要</button>
+    <button class="pri" id="add" title="添加一个新的 GitHub 账号（独立登录）">＋ 添加账号</button>
+  </div>
+  <div class="banner" id="banner" role="alert"></div>
+  <div id="grid" aria-live="polite"></div>
+  <div class="keys">
+    <kbd>Ctrl</kbd>+<kbd>G</kbd> 控制台 → 上次用的账号 → 下一个账号 → 回到控制台　·　<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> 反方向　·　
+    在 GitHub 里 <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> 选第几个账号　·　卡片上 <kbd>Enter</kbd> 打开　·　侧栏点 GitHub 随时回到这里<br>
+    拖动卡片或标签调整顺序（也可以 <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>，或右键 → 排序）　·　前两个账号默认展开，其余账号的卡片默认折叠，点卡片头部展开 / 收起<br>
+    摘要只用各账号自己的登录状态在本机读取 github.com，不保存、不导出 Cookie 或令牌；读不到的显示「—」。
+  </div>
+  <div id="toast"></div>
+<script>
+  const LINKS = [['pulls', '我的 PR'], ['review', '待我审查'], ['issues', 'Issues'], ['notifications', '通知'], ['orgs', '组织'], ['token', '新建令牌']];
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const grid = document.getElementById('grid'), banner = document.getElementById('banner'), hint = document.getElementById('hint'), refreshBtn = document.getElementById('refresh');
+  let st = null, cards = new Map(), busy = false, wasShown = false, idsSig = '';
+  const toastEl = document.getElementById('toast'); let toastT = 0;
+  const toast = m => { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2200); };
+  const showErr = m => { banner.textContent = m || ''; banner.classList.toggle('on', !!m); };
+  const call = async (op, a) => { try { return await api.invoke('gh-console', { op, ...(a || {}) }); } catch { return { ok: false, msg: '和主程序通信失败' }; } };
+  const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+  function stat(v, label, link, loading) {
+    if (loading) return `<button class="stat" data-link="${link}" title="在这个账号里打开「${label}」"><b><span class="skel"></span></b><span>${label}</span></button>`;
+    const cls = v === '—' ? '' : v === '0' ? ' zero' : ' hot';
+    return `<button class="stat${cls}" data-link="${link}" title="在这个账号里打开「${label}」${v === '—' ? '（没读到数字）' : ''}"><b>${esc(v)}</b><span>${label}</span></button>`;
+  }
+  function sleepSelect(a) {
+    const opts = (st.gh.sleepOpts || []);
+    return `<select id="sl-${esc(a.id)}" data-sleep="${esc(a.id)}" title="这个账号多久不用就自动休眠" aria-label="自动休眠">` +
+      `<option value=""${a.sleep == null ? ' selected' : ''}>跟随全局（${esc(st.gh.globalSleep)} 分钟）</option>` +
+      opts.map(o => `<option value="${o.v}"${a.sleep === o.v ? ' selected' : ''}>${esc(o.l)}</option>`).join('') + '</select>';
+  }
+  function cardHtml(a, i, n) {
+    const c = cardOf(a);
+    const loading = c.status === 'loading' || (busy && !c.at);
+    const isCur = st.current === a.id, isLast = st.gh.current === a.id;
+    const letter = esc((c.login || a.name || 'G').trim().charAt(0).toUpperCase());
+    const av = c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : letter;
+    const chips = (isCur ? '<span class="chip cur">正在看</span>' : isLast ? '<span class="chip cur">上次使用</span>' : '') +
+      `<span class="chip${a.alive ? ' on' : ''}">${a.alive ? '运行中' : '已休眠'}</span>`;
+    let body;
+    if (c.status === 'out') body = `<div class="note"><div class="grow">这个账号还没登录 GitHub。登录一次后会一直保留（每个账号独立）。</div><button class="pri" data-link="login">去登录</button></div>`;
+    else if (c.status === 'unknown' && !loading) body = `<div class="note"><div class="grow">没读到登录状态${c.error ? '（' + esc(c.error) + '）' : ''}。可能是网络问题，打开页面也能看。</div><button data-retry="${esc(a.id)}">重试</button></div>`;
+    else body = `<div class="stats">${stat(c.unread, '未读通知', 'notifications', loading)}${stat(c.review, '待我审查', 'review', loading)}${stat(c.mine, '我的 PR', 'pulls', loading)}</div>`;
+    const mode = a.mode === 'open' || a.mode === 'fold' ? a.mode : 'full', fold = mode === 'fold', can = mode !== 'full';
+    const badge = !fold || loading || c.unread === '—' || c.unread === '0' ? '' : `<span class="badge" title="未读通知">${esc(c.unread)}</span>`;
+    const top = `<div class="top"${can ? ` data-toggle title="${fold ? '点一下展开' : '点一下收起'}"` : ''}><span class="grip" title="拖动调整顺序（也可以 Alt+←→）" aria-hidden="true">⋮⋮</span><div class="av">${av}</div>
+        <div class="who"><b title="${esc(a.name)}">${esc(a.name)}</b><small class="${c.status}"><i></i>${loading && !c.login ? '读取中…' : esc(c.label)}</small></div>
+        <div class="chips">${chips}</div>${badge}${fold ? `<button class="pri" data-open title="在 HarkTabs 里打开这个账号的 GitHub 页面">${a.alive ? '打开' : '唤醒并打开'}</button>` : ''}${can ? '<span class="chev" aria-hidden="true">▾</span>' : ''}</div>`;
+    const label = `${esc(a.name)}，${esc(c.label)}${badge ? '，' + esc(c.unread) + ' 条未读' : ''}，第 ${i + 1} 个，${fold ? '已折叠，按 Enter 展开' : '按 Enter 打开' + (can ? '，Esc 收起' : '')}，Alt+方向键调整顺序`;
+    const head = `<article class="item card ${mode}${isCur ? ' cur' : ''}${a.alive ? '' : ' sleep'}" tabindex="0" draggable="true" data-id="${esc(a.id)}"${can ? ` aria-expanded="${!fold}"` : ''} aria-label="${label}">`;
+    if (fold) return head + top + '</article>';
+    return `${head}
+      ${top}
+      ${body}
+      <div class="links">${LINKS.map(([k, l]) => `<button class="lk" data-link="${k}" title="在「${esc(a.name)}」里打开${l}">${l}</button>`).join('')}</div>
+      <div class="meta"><label for="sl-${esc(a.id)}">自动休眠</label>${sleepSelect(a)}<span class="grow"></span>${i < 9 ? `<span class="kb">Ctrl+${i + 1}</span>` : ''}</div>
+      <div class="foot">
+        <button class="pri" data-open title="在 HarkTabs 里打开这个账号的 GitHub 页面">${a.alive ? '打开' : '唤醒并打开'}</button>
+        <span class="grow"></span>
+        <button class="ghost" data-act="sleep-now" ${a.alive ? '' : 'disabled'} title="现在就休眠这个账号（释放内存，登录保留）">休眠</button>
+        <button class="ghost" data-act="rename" title="改一下显示的名字">重命名</button>
+        <button class="ghost danger" data-act="remove" ${n > 1 ? '' : 'disabled'} title="${n > 1 ? '移除这个账号（清除它在本程序里的登录和网页数据）' : '至少要保留一个 GitHub 账号'}">删除</button>
+        <button class="ghost" data-act="menu" title="更多（同右键菜单）" aria-label="更多">⋯</button>
+      </div></article>`;
+  }
+  function cardOf(a) { return cards.get(a.id) || { status: busy ? 'loading' : 'unknown', label: busy ? '读取中…' : '未知', unread: '—', review: '—', mine: '—' }; }
+  let gridHtml = '';
+  function render() {
+    if (dragId) return; // 拖动中不重画，放下后再画
+    if (!st || !st.gh) return;
+    applyLook(st);
+    const accs = st.gh.accounts || [], n = accs.length;
+    const focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('.item')?.dataset.id;
+    const focusSel = document.activeElement && document.activeElement.matches && document.activeElement.matches('select');
+    if (focusSel) return; // 正在选下拉框：先不重画
+    // 所有账号同一个两列网格、同样的卡片；折叠的卡片只画头部。「添加」虚线卡片放在网格最后
+    const addBtn = `<button class="add" id="add2"><div>＋ 添加 GitHub 账号<small>每个账号独立登录，互不影响</small></div></button>`;
+    const html = !n ? `<div class="empty">还没有 GitHub 账号。<br><br><button class="pri" id="add3">＋ 添加第一个账号</button></div>`
+      : `<div id="cards">${accs.map((a, i) => cardHtml(a, i, n)).join('')}${addBtn}</div>`;
+    // 卡片内容没变就不重画：整块重建十几张卡片会让控制台一顿一顿的（状态推送很频繁）
+    if (html !== gridHtml) { gridHtml = html; grid.innerHTML = html; if (focus) grid.querySelector(`.item[data-id="${CSS.escape(focus)}"]`)?.focus(); }
+    const ats = [...cards.values()].map(c => c.at).filter(Boolean), signed = [...cards.values()].filter(c => c.status === 'in').length;
+    hint.textContent = `${n} 个账号` + (cards.size ? ` · ${signed} 个已登录` : '') + (busy ? ' · 正在读取摘要…' : ats.length ? ` · 摘要 ${hhmm(Math.min(...ats))} 更新` : '');
+    refreshBtn.disabled = busy;
+    refreshBtn.innerHTML = busy ? '<span class="spin"></span>读取中…' : '刷新摘要';
+  }
+  async function load(force) {
+    if (busy) return;
+    busy = true; render();
+    const r = await call('summary', { force: !!force });
+    busy = false;
+    if (r && r.ok) { cards = new Map(r.cards.map(c => [c.id, c])); const bad = r.cards.filter(c => c.error).length; showErr(bad && bad === r.cards.length ? '所有账号的摘要都没读到，可能是网络问题。卡片上的按钮照样能用。' : ''); if (force) toast(bad ? `已刷新，${bad} 个账号没读到` : '已刷新'); }
+    else showErr((r && r.msg) || '读取摘要失败');
+    render();
+  }
+  async function act(op, id, extra) {
+    const r = await call(op, { id, ...(extra || {}) });
+    if (!r || !r.ok) { if (r && r.msg) toast(r.msg); return false; }
+    return true;
+  }
+  grid.onclick = async e => {
+    const card = e.target.closest('.item'), id = card && card.dataset.id;
+    if (e.target.closest('#add2, #add3')) return act('add');
+    if (!id) return;
+    const b = e.target.closest('button');
+    if (!b) { // 点卡片头部（不是按钮）= 展开 / 收起；前两个总是展开，没有这个
+      if (e.target.closest('.top[data-toggle]')) toggle(id, card.classList.contains('fold'));
+      return;
+    }
+    if (b.dataset.retry) { const r = await call('summary', { id, force: true }); if (r && r.ok) { cards = new Map(r.cards.map(c => [c.id, c])); render(); } return; }
+    if (b.hasAttribute('data-open')) return act('open', id);
+    if (b.dataset.link) return act('open', id, { link: b.dataset.link });
+    const op = b.dataset.act;
+    if (op === 'sleep-now') { if (await act('sleep-now', id)) toast('已休眠，登录保留'); return; }
+    if (op === 'rename' || op === 'remove' || op === 'menu') { await act(op, id); const r = await call('cards'); if (r && r.ok) { cards = new Map(r.cards.map(c => [c.id, c])); render(); } }
+  };
+  grid.onchange = async e => {
+    const s = e.target.closest('select[data-sleep]'); if (!s) return;
+    const ok = await act('sleep-set', s.dataset.sleep, { value: s.value });
+    s.blur(); if (ok) toast('自动休眠已改为：' + s.options[s.selectedIndex].text);
+  };
+  function toggle(id, open) { act('expand', id, { open }); }
+  // 键盘：卡片上 Enter 打开、折叠卡片上 Enter / 空格 展开、展开的卡片 Esc 收起；←/→/↑/↓ 在卡片之间移动；Alt+↑↓（或 Alt+←→）调整顺序
+  grid.onkeydown = e => {
+    const card = e.target.classList && e.target.classList.contains('item') ? e.target : null;
+    if (!card) return;
+    const id = card.dataset.id;
+    if (e.altKey && /^Arrow(Up|Down|Left|Right)$/.test(e.key)) {
+      e.preventDefault();
+      const d = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1, ids = (st.gh.accounts || []).map(a => a.id), i = ids.indexOf(id), j = i + d;
+      if (j < 0 || j >= ids.length) { toast(d < 0 ? '已经是第一个了' : '已经是最后一个了'); return; }
+      act('move', id, { delta: d }).then(ok => ok && toast(`「${(st.gh.accounts[i] || {}).name}」移到第 ${j + 1} 个`));
+      return;
+    }
+    if (card.classList.contains('fold') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(id, true); return; }
+    if (e.key === 'Enter') { e.preventDefault(); act('open', id); return; }
+    if (e.key === 'Escape' && card.classList.contains('open')) { e.preventDefault(); toggle(id, false); return; }
+    const all = [...grid.querySelectorAll('.item')], i = all.indexOf(card);
+    const j = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : null;
+    if (j != null && all[j]) { e.preventDefault(); all[j].focus(); }
+  };
+  // 鼠标拖动排序：展开 / 折叠的卡片都能拖，放下的位置有指示线；松手后把新顺序交给主进程（标签栏、右键菜单、Ctrl+数字同一份顺序）
+  let dragId = null, mark = null;
+  const clearMark = () => { if (mark) mark.el.classList.remove('drop-before', 'drop-after'); mark = null; };
+  grid.ondragstart = e => {
+    const it = e.target.closest && e.target.closest('.item');
+    if (!it || e.target.closest('select')) { e.preventDefault(); return; }
+    dragId = it.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
+    requestAnimationFrame(() => it.classList.add('dragging'));
+  };
+  grid.ondragover = e => {
+    if (!dragId) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move'; // 在卡片之间的空隙松手也算，按最后一次指示的位置放
+    const it = e.target.closest('.item'); if (!it) return;
+    if (it.dataset.id === dragId) { clearMark(); return; }
+    const side = ghc.dropSide(it.getBoundingClientRect(), e.clientX, e.clientY, 'x'); // 两列网格：看左右一半
+    if (mark && mark.el === it && mark.side === side) return;
+    clearMark(); it.classList.add('drop-' + side); mark = { el: it, side };
+  };
+  grid.ondrop = e => {
+    if (!dragId) return; e.preventDefault();
+    const ids = (st.gh.accounts || []).map(a => a.id), m = mark, from = dragId;
+    const next = m ? ghc.dropOrder(ids, from, m.el.dataset.id, m.side) : ids;
+    endDrag();
+    if (!ghc.sameOrder(next, ids)) act('reorder', null, { ids: next }).then(ok => ok && toast(`已移到第 ${next.indexOf(from) + 1} 个`));
+  };
+  const endDrag = () => { clearMark(); grid.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); const was = dragId; dragId = null; if (was) render(); };
+  grid.ondragend = endDrag;
+  grid.oncontextmenu = e => { const card = e.target.closest('.item'); if (!card || e.target.closest('select')) return; e.preventDefault(); act('menu', card.dataset.id); };
+  refreshBtn.onclick = () => load(true);
+  document.getElementById('add').onclick = () => act('add');
+  api.on('state', s => {
+    st = s;
+    const sig = (s.gh && s.gh.accounts || []).map(a => a.id).join(',');
+    const shown = s.current === 'gh-console';
+    // 进入控制台、或账号列表变了：读一次摘要（主进程有 5 分钟缓存，不会每次都请求 github.com）
+    if (shown && (!wasShown || sig !== idsSig)) { idsSig = sig; wasShown = true; load(false); }
+    if (!shown) wasShown = false;
+    if (!document.hidden) render();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  api.send('ready');
+</script>
+</body></html>

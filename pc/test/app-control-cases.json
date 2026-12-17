@@ -1,0 +1,26 @@
+{
+  "_comment": "Shared by test/pc-workspaces.test.js (HarkTabs) and test/harkmcp-sandbox.py (HarkMCP): both must normalise app names the same way. null = refused.",
+  "names": [
+    ["Antigravity.exe", "antigravity.exe"],
+    ["Antigravity", "antigravity.exe"],
+    ["  ANTIGRAVITY.EXE ", "antigravity.exe"],
+    ["Code.exe", "code.exe"],
+    ["Notepad++.exe", "notepad++.exe"],
+    ["微信.exe", "微信.exe"],
+    ["C:\\Program Files\\Antigravity\\Antigravity.exe", null],
+    ["..\\x.exe", null],
+    ["a:b.exe", null],
+    ["", null],
+    ["HarkTabs.exe", null],
+    ["harktabs", null],
+    ["cmd.exe", null],
+    ["powershell", null],
+    ["pwsh.exe", null],
+    ["WindowsTerminal.exe", null],
+    ["conhost.exe", null],
+    ["regedit.exe", null],
+    ["python.exe", null],
+    ["bad\"name.exe", null],
+    ["x;y.exe", null]
+  ]
+}

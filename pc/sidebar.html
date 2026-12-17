@@ -1,0 +1,593 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-size:14px; background:var(--side); color:var(--txt);
+         height:100vh; display:flex; flex-direction:column; user-select:none; overflow:hidden; border-right:1px solid var(--line); }
+  header { display:flex; align-items:center; gap:11px; padding:18px 14px 14px 18px; }
+  .logo { width:34px; height:34px; border-radius:10px; flex:none; background:url(icon.png) center/cover; }
+  .brand { flex:1; min-width:0; line-height:1.2; }
+  .brand b { font-size:15px; font-weight:650; letter-spacing:.01em; display:block; }
+  .brand small { color:var(--sub); font-size:11px; }
+  .icon { background:none; border:0; color:var(--sub); width:28px; height:28px; border-radius:8px; cursor:pointer; flex:none; display:grid; place-items:center; }
+  .icon:hover { background:var(--hover); color:var(--txt); }
+  .icon svg { width:16px; height:16px; }
+  nav { padding:2px 10px 6px; display:grid; gap:2px; }
+  .nav { display:flex; align-items:center; gap:12px; padding:9px 10px; border-radius:10px; cursor:pointer; color:var(--txt2); }
+  .nav svg { width:18px; height:18px; flex:none; opacity:.85; }
+  .nav:hover { background:var(--hover); color:var(--txt); }
+  .nav.active { background:var(--active); color:var(--txt); }
+  .nav.active svg { color:var(--acc); opacity:1; }
+  .nav .lbl { flex:1; }
+  .nav .tag { font-size:11px; color:var(--sub); }
+  .nav .tag.on { color:var(--oktxt); }
+  .nav, .item { position:relative; }
+  .split-mark::after { content:'右侧'; position:absolute; right:6px; top:50%; transform:translateY(-50%); font-size:10px; line-height:1; color:var(--acc); border:1px solid var(--acc); border-radius:4px; padding:2px 4px; background:var(--side); pointer-events:none; }
+  .section { display:flex; align-items:center; padding:14px 20px 8px; color:var(--dim); font-size:11px; font-weight:600; letter-spacing:.08em; }
+  .section span { flex:1; }
+  .section .icon { width:22px; height:22px; }
+  #list { flex:1; overflow-y:auto; padding:0 10px 8px; scrollbar-width:thin; scrollbar-color:var(--scroll) transparent; }
+  .item { display:flex; gap:11px; align-items:center; padding:9px 10px; border-radius:12px; cursor:pointer; margin-bottom:3px; position:relative; }
+  .item:hover { background:var(--hover); }
+  .item.active { background:var(--active); }
+  .item.active::before { content:""; position:absolute; left:-10px; top:14px; bottom:14px; width:3px; border-radius:0 3px 3px 0; background:var(--acc); }
+  .av { width:42px; height:42px; border-radius:12px; flex:none; position:relative; background:var(--track) center/cover no-repeat;
+        display:grid; place-items:center; font-size:16px; font-weight:600; color:var(--avtxt); }
+  .av.ph { background:linear-gradient(135deg,var(--avfrom),var(--avto)); }
+  .av .dot { position:absolute; right:-2px; bottom:-2px; width:11px; height:11px; border-radius:50%; border:2.5px solid var(--side); background:var(--off); }
+  .item:hover .av .dot { border-color:var(--hover); } .item.active .av .dot { border-color:var(--active); }
+  .av .dot.alive { background:#3fd68a; }
+  .body { flex:1; min-width:0; }
+  .top { display:flex; align-items:center; gap:6px; }
+  .name { flex:1; font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .kbd { color:var(--dim); font-size:10px; font-family:Consolas,monospace; }
+  /* 按账号限时信任：「信任 · 剩 N 分 ✕」，点一下提前取消 */
+  .trust { flex:none; font-size:10.5px; font-weight:600; color:var(--acc); border:1px solid var(--acc); border-radius:8px; padding:0 6px; line-height:16px; white-space:nowrap; cursor:pointer; }
+  .trust:hover { background:var(--acc); color:#fff; }
+  .trust[hidden] { display:none; }
+  .q { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:4px 6px; margin-top:6px; font-size:10.5px; color:var(--sub); }
+  .q .k { color:var(--dim); }
+  .item.flagged .av { filter:grayscale(1); opacity:.6; } .item.flagged .name { opacity:.6; }
+  .meta.bad { color:var(--badtxt); }
+  .bar { height:4px; border-radius:2px; background:var(--track); overflow:hidden; }
+  .bar i { display:block; height:100%; border-radius:2px; }
+  .q .p { font-variant-numeric:tabular-nums; text-align:right; min-width:30px; }
+  .meta { margin-top:4px; color:var(--dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item.dragging { opacity:.35; }
+  .item.drop-before { box-shadow:inset 0 2px 0 var(--acc); }
+  .item.drop-after { box-shadow:inset 0 -2px 0 var(--acc); }
+  /* 账号分组：标题行点一下折叠 / 展开，拖动换组顺序 */
+  .ghead { display:flex; align-items:center; gap:6px; padding:8px 8px 5px 6px; margin:4px 0 2px; border-radius:8px; cursor:pointer; color:var(--sub); font-size:11.5px; font-weight:600; letter-spacing:.02em; }
+  .ghead:hover { background:var(--hover); color:var(--txt); }
+  .ghead .chev { width:12px; height:12px; flex:none; opacity:.7; transform:rotate(90deg); transition:transform .15s; }
+  .ghead.folded .chev { transform:none; }
+  .ghead .gname { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ghead input { flex:1; min-width:0; font-size:11.5px; padding:0 5px; }
+  .ghead .gpin { font-size:10px; line-height:1; }
+  .ghead .gcnt { color:var(--dim); font-weight:500; font-variant-numeric:tabular-nums; }
+  .ghead .gdot { width:8px; height:8px; border-radius:50%; flex:none; display:none; }
+  .ghead .gdot.input { display:block; background:#E8663A; } .ghead .gdot.run { display:block; background:var(--acc); } .ghead .gdot.done { display:block; background:#22A861; }
+  .ghead.has-active .gname { color:var(--acc); }
+  .ghead.ungrouped { cursor:default; } .ghead.ungrouped .chev { visibility:hidden; }
+  .ghead.dragging { opacity:.35; }
+  .ghead.drop-before { box-shadow:inset 0 2px 0 var(--acc); } .ghead.drop-after { box-shadow:inset 0 -2px 0 var(--acc); }
+  .ghead.drop-into { background:var(--active); box-shadow:inset 0 0 0 1px var(--acc); color:var(--txt); }
+  #hid-note { margin:4px 0 2px; padding:6px 8px; border-radius:8px; font-size:11px; color:var(--dim); text-align:center; cursor:pointer; }
+  #hid-note:hover { background:var(--hover); color:var(--txt); }
+  #hid-note .mn { display:none; }
+  input { width:100%; font:inherit; font-weight:600; background:var(--inset); color:var(--txt); border:1px solid var(--acc); border-radius:6px; padding:1px 6px; outline:none; }
+  footer { border-top:1px solid var(--line); padding:8px 10px 14px; display:flex; gap:4px; align-items:center; }
+  .btn { display:flex; align-items:center; gap:8px; background:none; border:0; color:var(--txt2); font:inherit; padding:8px 10px; border-radius:9px; cursor:pointer; }
+  .btn:hover { background:var(--hover); color:var(--txt); }
+  .btn.on { background:var(--active); color:var(--acc); }
+  .btn svg { width:16px; height:16px; flex:none; }
+  .grow { flex:1; }
+  .sw { width:30px; height:17px; border-radius:9px; background:var(--track); position:relative; flex:none; }
+  .sw::after { content:""; position:absolute; top:2.5px; left:3px; width:12px; height:12px; border-radius:50%; background:var(--sub); }
+  .sw.on { background:var(--acc); } .sw.on::after { left:15px; background:#fff; }
+  /* 更多：不常用的入口收在这里，点一下展开 / 收起 */
+  #nav-more .chev { width:14px; height:14px; opacity:.6; transition:transform .15s; }
+  #nav-more.open .chev { transform:rotate(90deg); }
+  #more-list { display:none; gap:2px; padding-left:14px; }
+  #more-list.open { display:grid; }
+  body.mini #more-list { padding-left:0; } body.mini #nav-more .chev { display:none; }
+  body.mini #more-list .nav { opacity:.85; }
+  /* 收起 */
+  body.mini header { flex-direction:column; padding:16px 0 10px; gap:10px; }
+  body.mini .brand, body.mini .nav .lbl, body.mini .nav .tag, body.mini .section span, body.mini .body, body.mini .btn .lbl, body.mini .sw { display:none; }
+  body.mini nav { padding:2px 8px 4px; } body.mini .nav { justify-content:center; padding:10px 0; }
+  body.mini .section { justify-content:center; padding:10px 0 6px; }
+  body.mini #list { padding:0 8px; } body.mini .item { justify-content:center; padding:7px 0; }
+  body.mini .item.active::before { left:-8px; }
+  body.mini .ghead { justify-content:center; padding:7px 0 5px; gap:4px; }
+  body.mini .ghead::before { content:""; width:18px; height:2px; border-radius:1px; background:var(--line); }
+  body.mini .ghead .chev, body.mini .ghead .gname, body.mini .ghead .gpin, body.mini .ghead .gcnt, body.mini .ghead input { display:none; }
+  body.mini #hid-note .lbl { display:none; } body.mini #hid-note .mn { display:inline; }
+  body.mini footer { flex-direction:column; padding:8px 8px 14px; } body.mini .btn { padding:9px; }
+  body.mini .av { width:40px; height:40px; }
+  body.mini .ring { display:block; }
+  .ring { display:none; position:absolute; inset:-3px; border-radius:14px; pointer-events:none; }
+  /* 任务状态：头像右上角一个图标，和安卓版同一套：转圈 = 进行中，橙色圆 + 白色空心三角 = 需要输入，红 ✕ = 异常，绿 ✓ = 完成未读 */
+  .av .ts.tr { position:absolute; top:-5px; right:-5px; left:auto; bottom:auto; width:18px; height:18px; border-radius:50%; display:none;
+               background:var(--side); padding:1.5px; z-index:2; pointer-events:none; }
+  .av .ts.tr.run, .av .ts.tr.input, .av .ts.tr.error, .av .ts.tr.done { display:block; }
+  .av .ts.tr svg { width:100%; height:100%; display:block; overflow:visible; }
+  .av .ts.tr .arc { transform-origin:10px 10px; animation:spin .9s linear infinite; }
+  .item:hover .av .ts.tr { background:var(--hover); } .item.active .av .ts.tr { background:var(--active); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  /* 常驻：收起侧边栏时名字那行看不到，📌 放在头像左上角（和右上角的状态图标分开） */
+  .av .pin { position:absolute; top:-6px; left:-6px; font-size:11px; line-height:1; display:none; pointer-events:none; }
+  body.mini .item.pinned .av .pin { display:block; }
+  #clip { display:none; margin:0 10px 6px; padding:8px 10px; border-radius:10px; background:var(--active); color:var(--txt); font-size:12px; line-height:1.5; }
+  #clip.on { display:block; } #clip .lk { color:var(--sub); font-size:11px; word-break:break-all; margin-top:2px; }
+  #clip .bt { display:flex; gap:6px; margin-top:6px; } #clip button { font:inherit; font-size:12px; padding:3px 10px; border-radius:7px; border:1px solid var(--line); background:var(--card); color:var(--txt); cursor:pointer; }
+  #clip button.pri { background:var(--acc); color:var(--onacc); border-color:var(--acc); }
+  body.mini #clip { display:none !important; }
+  /* 下载进度 */
+  #dls { padding:0 10px; display:grid; grid-template-columns:minmax(0,1fr); gap:4px; margin-bottom:6px; min-width:0; }
+  #dls:empty { display:none; }
+  .dl { min-width:0; overflow:hidden; padding:7px 9px 8px; border-radius:10px; background:var(--hover); font-size:11.5px; color:var(--txt2); }
+  .dl .r1 { display:flex; align-items:center; gap:6px; }
+  .dl .fn { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:default; }
+  .dl.done .fn { cursor:pointer; color:var(--txt); } .dl.done .fn:hover { text-decoration:underline; }
+  .dl .pc { font-variant-numeric:tabular-nums; color:var(--sub); flex:none; }
+  .dl.done .pc { color:var(--oktxt); } .dl.failed .pc, .dl.failed .fn { color:var(--badtxt); }
+  .dl .x { background:none; border:0; color:var(--sub); cursor:pointer; width:18px; height:18px; border-radius:5px; display:grid; place-items:center; flex:none; font:inherit; line-height:1; }
+  .dl .x:hover { background:var(--active); color:var(--txt); }
+  .dl .x svg { width:12px; height:12px; }
+  .dl .bar { margin-top:5px; height:3px; }
+  .dl .bar i { background:var(--acc); transition:width .2s; }
+  .dl.done .bar, .dl.failed .bar, .dl.cancelled .bar { display:none; }
+  body.mini #dls { padding:0 8px; } body.mini .dl { padding:6px 5px; } body.mini .dl .fn, body.mini .dl .x { display:none; }
+  body.mini .dl .r1 { justify-content:center; }
+</style></head>
+<body>
+  <header>
+    <div class="logo"></div>
+    <div class="brand"><b>HarkTabs</b><small>多账号 · 手动切换</small></div>
+    <button class="icon" id="collapse" title="收起/展开 (Ctrl+B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+  </header>
+  <nav>
+    <div class="nav" id="nav-dash" title="账号总览：额度、改名、批量管理 (Ctrl+0)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19V10M10 19V5M16 19v-6M22 19H2"/></svg>
+      <span class="lbl">账号总览</span><span class="tag" id="dash-tag"></span></div>
+
+    <div class="nav" id="nav-mcp" title="MCP 服务：本地连接、多代理协作与密钥管理 (Ctrl+Shift+M)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>
+      <span class="lbl">MCP 服务</span><span class="tag" id="mcp-tag"></span></div>
+    <div class="nav" id="nav-agent" title="本地 Agent：接电脑上的 Codex / Antigravity / ZCode 会话">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 10l2.5 2L8 14M13 14h3"/><path d="M9 21h6"/></svg>
+      <span class="lbl">本地 Agent</span></div>
+    <div class="nav" id="nav-chat" title="ChatGPT (Ctrl+J) · 右键：新对话、刷新、休眠、隐藏">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4A8.5 8.5 0 1 1 20.5 11.5z"/><path d="M12 7.6l1.05 2.6 2.6 1.05-2.6 1.05L12 14.9l-1.05-2.6-2.6-1.05 2.6-1.05z"/></svg>
+      <span class="lbl">ChatGPT</span><span class="tag" id="chat-tag"></span></div>
+    <div class="nav" id="nav-gh" title="GitHub 控制台 (Ctrl+G) · 右键：打开账号、常用页面、休眠">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+      <span class="lbl">GitHub</span><span class="tag" id="gh-tag"></span></div>
+    <div class="nav" id="nav-more" title="更多：本地调度、邮箱、一键注册">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
+      <span class="lbl">更多</span><span class="tag" id="more-tag"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div>
+    <div id="more-list">    <div class="nav" id="nav-dispatch" title="本地调度：Hark 主控规划，本地模型整理并分配任务"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M5 16v-4h14v4"/></svg><span class="lbl">本地调度</span></div>
+<div class="nav" id="nav-mail" title="邮箱：网易163 / QQ邮箱 / Gmail，每个邮箱独立登录 · 右键：切换 / 添加邮箱、休眠">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
+      <span class="lbl">邮箱</span><span class="tag" id="mail-tag"></span></div>
+    <div class="nav" id="nav-registration" title="按模板自动注册 Hark 账号"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-3a7 7 0 0 1 12-5M19 13v8M15 17h8"/></svg><span class="lbl">一键注册</span></div>
+
+
+    </div>
+  </nav>
+  <div class="section" title="右键：新建组、隐藏不可用账号"><span>账号</span>
+    <button class="icon" id="add" title="添加账号"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div id="list"></div>
+  <div id="dls"></div>
+  <div id="clip"><div class="q"></div><div class="lk"></div><div class="bt"><button class="pri" id="clip-open">打开</button><button id="clip-ignore">忽略</button></div></div>
+  <footer>
+    <button class="btn" id="lite" title="关掉 Hark 页面里的动画、阴影和毛玻璃（切换后会重新加载已打开的页面）">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+      <span class="lbl">精简动效</span><span class="sw" id="lite-sw"></span></button>
+    <span class="grow"></span>
+    <button class="btn" id="theme" title="切换白天 / 夜间"><svg id="theme-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></svg></button>
+    <button class="btn" id="settings" title="设置 (Ctrl+,) · 右键：导出 / 导入配置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </footer>
+<script>
+  window.onerror = (m, s, l) => api.send('log', `sidebar: ${m} @${l}`);
+  const pctLeft = (u, l) => l ? Math.max(0, Math.min(100, (l - u) / l * 100)) : 0;
+  const color = left => left > 40 ? 'var(--ok)' : left > 15 ? 'var(--warn)' : 'var(--bad)';
+  const list = document.getElementById('list');
+  const nodes = new Map();
+  let editing = null, editingG = null, pending = null, lastS = null;
+  const gnodes = new Map(), UNG = '__ungrouped';
+  const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+  const hidNote = document.createElement('div');
+  hidNote.id = 'hid-note'; hidNote.innerHTML = '<span class="lbl"></span><span class="mn"></span>';
+  hidNote.onclick = () => api.send('set', { key: 'hideUnavailable', value: false }); // 点一下：关掉隐藏，全部显示出来
+  // 右键账号列表空白处 / 「账号」标题：添加账号、新建组、隐藏不可用账号
+  list.oncontextmenu = e => { if (e.target.closest('.item, .ghead')) return; e.preventDefault(); api.send('list-menu'); };
+  document.querySelector('.section').oncontextmenu = e => { e.preventDefault(); api.send('list-menu'); };
+
+  document.getElementById('collapse').onclick = () => api.send('toggle-sidebar');
+  document.getElementById('add').onclick = () => api.send('add');
+  document.getElementById('lite').onclick = () => api.send('toggle-lite');
+  document.getElementById('settings').onclick = () => api.send('settings');
+  document.getElementById('settings').oncontextmenu = e => { e.preventDefault(); api.send('gear-menu'); };
+  document.getElementById('clip-open').onclick = () => api.send('clip-open');
+  document.getElementById('clip-ignore').onclick = () => api.send('clip-ignore');
+  document.getElementById('nav-dash').onclick = () => api.send('show', 'dashboard');
+  document.getElementById('nav-mcp').onclick = () => api.send('show', 'mcp');
+  document.getElementById('nav-mail').onclick = () => api.send('show', 'mail');
+  document.getElementById('nav-mail').oncontextmenu = e => { e.preventDefault(); api.send('mail-menu'); };
+  document.getElementById('nav-dispatch').onclick = () => api.send('show','dispatch');
+  document.getElementById('nav-registration').onclick = () => api.send('show','registration');
+  document.getElementById('nav-agent').onclick = () => api.send('show', 'agent');
+  // 更多：展开状态记在本机，下次打开保持
+  const moreBtn = document.getElementById('nav-more'), moreList = document.getElementById('more-list');
+  let moreOpen = localStorage.getItem('moreOpen') === '1';
+  function syncMore(force) {
+    const open = moreOpen || !!force;
+    moreBtn.classList.toggle('open', open); moreList.classList.toggle('open', open);
+  }
+  moreBtn.onclick = () => { moreOpen = !moreBtn.classList.contains('open'); localStorage.setItem('moreOpen', moreOpen ? '1' : '0'); syncMore(); };
+  syncMore();
+  document.getElementById('nav-gh').onclick = () => api.send('show', 'gh');
+  document.getElementById('nav-gh').oncontextmenu = e => { e.preventDefault(); api.send('gh-menu'); };
+  document.getElementById('nav-chat').onclick = () => api.send('show', 'chatgpt');
+  document.getElementById('nav-chat').oncontextmenu = e => { e.preventDefault(); api.send('chat-menu'); };
+  document.getElementById('theme').onclick = () => api.send('toggle-theme');
+  // 下载进度：点文件名打开（安装包会先提示退出 HarkTabs），文件夹按钮在资源管理器里显示
+  const FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const dls = document.getElementById('dls');
+  dls.onclick = e => {
+    const row = e.target.closest('.dl'); if (!row) return;
+    const id = +row.dataset.id, act = e.target.closest('[data-a]')?.dataset.a;
+    if (act) api.send(act, id); else if (row.classList.contains('done') && e.target.closest('.fn')) api.send('dl-open', id);
+  };
+  const mb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  function renderDls(list) {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    dls.innerHTML = (list || []).map(d => {
+      const pc = d.state === 'done' ? '✓' : d.state === 'failed' ? '失败' : d.state === 'cancelled' ? '已取消' : d.pct == null ? mb(d.received) : d.pct + '%';
+      const tip = d.state === 'done' ? `${d.name}\n已保存到「下载」文件夹，点文件名打开` : d.state === 'failed' ? `${d.name}\n${d.err}` :
+        d.state === 'progress' ? `${d.name}\n${mb(d.received)}${d.total ? ' / ' + mb(d.total) : ''}` : d.name;
+      const btns = d.state === 'progress' ? `<button class="x" data-a="dl-cancel" title="取消下载">${CLOSE}</button>`
+        : (d.state === 'done' ? `<button class="x" data-a="dl-folder" title="在文件夹中显示">${FOLDER}</button>` : '') + `<button class="x" data-a="dl-dismiss" title="从列表移除">${CLOSE}</button>`;
+      return `<div class="dl ${d.state}" data-id="${d.id}" title="${esc(tip)}"><div class="r1"><span class="fn">${esc(d.name)}</span><span class="pc">${pc}</span>${btns}</div>` +
+        `<div class="bar"><i style="width:${d.pct == null ? 30 : d.pct}%"></i></div></div>`;
+    }).join('');
+  }
+  // 状态图标（20×20，和安卓版 drawBadge 同样的形状和颜色）
+  const BADGE = {
+    run: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#fff"/><circle cx="10" cy="10" r="5.6" fill="none" stroke="#D5D8E0" stroke-width="2.6"/>' +
+         '<circle class="arc" cx="10" cy="10" r="5.6" fill="none" stroke="var(--acc)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="10.75 40"/></svg>',
+    input: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#E8663A"/><path d="M10 4.9 15 13.3H5Z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    error: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#E5484D"/><path d="M6.8 6.8l6.4 6.4M6.8 13.2l6.4-6.4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    done: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#22A861"/><path d="M5.8 10.2l3 3 5.6-6.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  const BADGE_TIP = { run: '进行中', input: '需要你输入', error: '任务异常', done: '完成未读' };
+  const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  const MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+
+  // 拖动排序：账号可以在组内 / 组之间拖（拖到组标题上 = 放进这个组的最前面）；组标题可以拖动换组的顺序
+  let dragId = null, dragG = null;
+  const clearDrop = () => list.querySelectorAll('.drop-before,.drop-after,.drop-into').forEach(x => x.classList.remove('drop-before', 'drop-after', 'drop-into'));
+  list.addEventListener('dragover', e => {
+    if (!dragId && !dragG) return;
+    e.preventDefault();
+    clearDrop();
+    if (dragId) {
+      const el = e.target.closest('.item, .ghead');
+      if (!el || el.dataset.id === dragId) return;
+      if (el.classList.contains('ghead')) return el.classList.add('drop-into');
+      const r = el.getBoundingClientRect();
+      el.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+    } else {
+      const el = e.target.closest('.ghead');
+      if (!el || el.dataset.gid === dragG || el.dataset.gid === UNG) return;
+      const r = el.getBoundingClientRect();
+      el.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+    }
+  });
+  list.addEventListener('drop', e => {
+    e.preventDefault();
+    const el = list.querySelector('.drop-before,.drop-after,.drop-into');
+    if (el && dragId && lastS) {
+      const all = lastS.accounts.filter(a => a.id !== dragId); // 包括折叠 / 隐藏的账号，顺序不丢
+      let gid, i;
+      if (el.classList.contains('ghead')) {
+        gid = el.dataset.gid === UNG ? '' : el.dataset.gid;
+        i = all.findIndex(a => (a.groupId || '') === gid); if (i < 0) i = all.length;
+      } else {
+        gid = lastS.accounts.find(a => a.id === el.dataset.id)?.groupId || '';
+        i = all.findIndex(a => a.id === el.dataset.id) + (el.classList.contains('drop-after') ? 1 : 0);
+      }
+      const ids = all.map(a => a.id); ids.splice(i, 0, dragId);
+      api.send('reorder', { ids, id: dragId, groupId: gid });
+    } else if (el && dragG && lastS) {
+      const gs = (lastS.groups || []).map(g => g.id).filter(x => x !== dragG);
+      gs.splice(gs.indexOf(el.dataset.gid) + (el.classList.contains('drop-after') ? 1 : 0), 0, dragG);
+      api.send('group', { op: 'order', ids: gs });
+    }
+    endDrag();
+  });
+  function endDrag() {
+    list.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging'));
+    clearDrop();
+    dragId = null; dragG = null;
+  }
+
+  // 信任剩余时间：按本机时钟每 15 秒刷新一次；到期后电脑那边会清掉并重新推送
+  function trustTag(el) {
+    const t = el.querySelector('.trust'), left = Number(el.dataset.tu || 0) - Date.now();
+    if (!(left > 0)) { t.hidden = true; return; }
+    const m = Math.ceil(left / 60000), txt = `信任 · 剩 ${m >= 60 ? Math.floor(m / 60) + ' 小时' + (m % 60 ? ' ' + (m % 60) + ' 分' : '') : m + ' 分'} ✕`;
+    t.hidden = false;
+    if (t.textContent !== txt) t.textContent = txt;
+    t.title = '这个账号的批准请求在期限内自动「允许一次」（只在内存里，重启 HarkTabs 失效）\n点一下提前取消';
+  }
+  setInterval(() => { for (const el of nodes.values()) trustTag(el); }, 15000);
+
+  function makeNode(id) {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.dataset.id = id;
+    el.draggable = true;
+    el.ondragstart = e => { if (editing || editingG) return e.preventDefault(); dragId = id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); };
+    el.ondragend = endDrag;
+    el.innerHTML = '<div class="av"><span class="ini"></span><span class="ring"></span><span class="pin">📌</span><span class="ts tr"></span><span class="dot"></span></div>' +
+      '<div class="body"><div class="top"><span class="name"></span><span class="trust" hidden></span><span class="kbd"></span></div>' +
+      '<div class="q"><span class="k" title="今天实际还能用多少（同时受总池限制）">可用</span><div class="bar"><i class="bd"></i></div><span class="p pd"></span>' +
+      '<span class="k">池</span><div class="bar"><i class="bp"></i></div><span class="p pp"></span></div><div class="meta"></div></div>';
+    el.onclick = () => { if (editing !== id) api.send('show', id); };
+    el.oncontextmenu = e => { e.preventDefault(); api.send('menu', id); };
+    el.querySelector('.name').ondblclick = e => { e.stopPropagation(); startEdit(id); };
+    el.querySelector('.trust').onclick = e => { e.stopPropagation(); api.send('approval-untrust', id); };
+    el.querySelector('.trust').ondblclick = e => e.stopPropagation();
+    el.querySelector('.av').ondblclick = e => { e.stopPropagation(); api.send('avatar', id); };
+    return el;
+  }
+
+  function render(s) {
+    if (editing || editingG || dragId || dragG) { pending = s; if (dragId || dragG) setTimeout(() => { if (!dragId && !dragG && !editing && !editingG && pending) { const p = pending; pending = null; render(p); } }, 300); return; }
+    applyLook(s);
+    document.querySelector('.brand b').textContent = s.appLabel || (s.preview ? 'HarkTabs 预览版' : 'HarkTabs');
+    document.querySelector('.brand small').textContent = s.registrationTest ? '正式版数据副本 · 独立测试' : s.preview ? '独立数据 · 不影响正式版' : '多账号 · 手动切换';
+    document.getElementById('theme-ic').innerHTML = s.dark ? SUN : MOON;
+    document.getElementById('theme').title = (s.dark ? '换成浅色配色' : '换成深色配色') + '（更多配色在设置里）';
+    document.getElementById('nav-gh').classList.toggle('active', !!s.ghOn);
+    document.getElementById('settings').classList.toggle('on', s.current === 'settings');
+    const nc = document.getElementById('nav-chat');
+    nc.style.display = s.showChatGPT ? '' : 'none';
+    nc.classList.toggle('active', s.current === 'chatgpt');
+    const ct = document.getElementById('chat-tag'); ct.textContent = s.chatAlive ? '运行中' : ''; ct.classList.toggle('on', !!s.chatAlive);
+    renderDls(s.downloads);
+    // 同屏分屏：在放到右边的那个入口上标「右侧」
+    const sp = s.split || '';
+    nc.classList.toggle('split-mark', sp === 'chatgpt');
+    document.getElementById('nav-gh').classList.toggle('split-mark', !!sp && ((s.gh && s.gh.accounts) || []).some(g => g.id === sp));
+    document.getElementById('nav-mail').classList.toggle('split-mark', !!sp && ((s.mail && s.mail.accounts) || []).some(m => m.id === sp));
+    for (const [id, el] of nodes) el.classList.toggle('split-mark', id === sp);
+    // GitHub：多个账号时显示当前账号名，右键切换 / 添加
+    const gt = document.getElementById('gh-tag'), ghs = (s.gh && s.gh.accounts) || [], gcur = ghs.find(g => g.id === (s.gh && s.gh.current));
+    gt.textContent = ghs.length > 1 && gcur ? gcur.name : s.ghAlive ? '运行中' : ''; gt.classList.toggle('on', !!(gcur && gcur.alive));
+    document.getElementById('nav-gh').title = `GitHub 控制台：所有 GitHub 账号一览，点这里随时回到控制台（Ctrl+G：控制台 → 上次的账号 → 下一个；在 GitHub 里 Ctrl+1–9 选账号）· 右键：打开账号、常用页面、休眠、重命名`;
+    document.body.classList.toggle('mini', s.collapsed);
+    document.getElementById('lite-sw').classList.toggle('on', s.lite);
+    document.getElementById('nav-dash').classList.toggle('active', s.current === 'dashboard');
+    document.getElementById('nav-mcp').classList.toggle('active', s.current === 'mcp' || s.current.startsWith('mcp-') || s.current === 'brain' || s.current === 'handoff' || s.current === 'hub');
+    document.getElementById('nav-dispatch').classList.toggle('active', ['dispatch','local'].includes(s.current));
+    document.getElementById('nav-registration').classList.toggle('active', s.current === 'registration');
+    // 邮箱：当前邮箱名 + 所有开着的邮箱未读数之和（从页面标题读）
+    const mls = (s.mail && s.mail.accounts) || [], mcur = mls.find(m => m.id === (s.mail && s.mail.current));
+    const unread = mls.reduce((n, m) => n + (m.unread || 0), 0);
+    const mtag = document.getElementById('mail-tag');
+    mtag.textContent = unread ? `${unread} 未读` : mls.length > 1 && mcur ? mcur.name : mcur && mcur.alive ? '运行中' : '';
+    mtag.classList.toggle('on', !!unread || !!(mcur && mcur.alive));
+    document.getElementById('nav-mail').classList.toggle('active', !!s.mailOn);
+    document.getElementById('nav-mail').title = mls.length ? `邮箱${mcur ? ' · ' + mcur.name : ''}（共 ${mls.length} 个）· 右键：切换 / 添加邮箱、休眠` : '邮箱：网易163 / QQ邮箱 / Gmail，点一下添加';
+    document.getElementById('nav-agent').classList.toggle('active', s.current === 'agent');
+    taskbarOverlay(s.accounts);
+    const clip = document.getElementById('clip');
+    clip.classList.toggle('on', !!s.clip);
+    if (s.clip) { clip.querySelector('.q').textContent = `检测到 Hark 链接，在当前账号「${s.clip.name}」打开？`; clip.querySelector('.lk').textContent = s.clip.link; }
+    const run = s.mcp.filter(m => m.status === 'running').length;
+    const mt = document.getElementById('mcp-tag');
+    mt.textContent = s.mcp.length ? `${run}/${s.mcp.length} 运行` : '';
+    mt.classList.toggle('on', run > 0);
+    // 当前页面在「更多」里时自动展开，MCP 服务单独显示运行数
+    const inMore = ['dispatch','local','registration'].includes(s.current) || !!s.mailOn;
+    syncMore(inMore);
+    const mo = document.getElementById('more-tag'), shut = !moreBtn.classList.contains('open');
+    mo.textContent = shut && unread ? `${unread} 未读` : ''; mo.classList.toggle('on', shut && unread > 0);
+    moreBtn.classList.toggle('active', shut && inMore);
+    renderList(s);
+  }
+
+  // 账号列表：分组标题 + 组里的账号，最后是「未分组」；没有分组时和以前一样是一整列
+  function renderList(s) {
+    lastS = s;
+    const groups = s.groups || [], hide = !!s.hideUnavailable;
+    const byG = new Map(groups.map(g => [g.id, []])), ung = [];
+    for (const a of s.accounts) (byG.get(a.groupId) || ung).push(a);
+    const order = [], seen = new Set(), gseen = new Set();
+    let hidden = 0;
+    // 隐藏不可用账号：正在看的那个照样显示；隐藏的账号照样查状态、显示角标（在任务栏 / 组标题上）
+    const visible = a => { if (hide && a.flag && a.id !== s.current) { hidden++; return false; } return true; };
+    const addAcc = a => {
+      seen.add(a.id);
+      let el = nodes.get(a.id);
+      if (!el) { el = makeNode(a.id); nodes.set(a.id, el); }
+      updateNode(el, a, s); order.push(el);
+    };
+    for (const g of groups) {
+      const accs = byG.get(g.id), shown = accs.filter(visible);
+      gseen.add(g.id); order.push(headNode(g, accs, s));
+      if (!g.collapsed) shown.forEach(addAcc);
+    }
+    const ushow = ung.filter(visible);
+    if (groups.length && ushow.length) { gseen.add(UNG); order.push(headNode({ id: UNG, name: '未分组' }, ung, s)); }
+    ushow.forEach(addAcc);
+    if (hidden) {
+      hidNote.querySelector('.lbl').textContent = `已隐藏 ${hidden} 个不可用账号`;
+      hidNote.querySelector('.mn').textContent = '+' + hidden;
+      hidNote.title = `已隐藏 ${hidden} 个不可用账号，点一下全部显示（右键账号列表可以再打开隐藏）`;
+      order.push(hidNote);
+    }
+    order.forEach((el, i) => { if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
+    while (list.children.length > order.length) list.lastChild.remove();
+    for (const id of [...nodes.keys()]) if (!s.accounts.some(a => a.id === id)) { nodes.get(id).remove(); nodes.delete(id); }
+    for (const id of [...gnodes.keys()]) if (!gseen.has(id)) gnodes.delete(id);
+  }
+
+  function headNode(g, accs, s) {
+    let el = gnodes.get(g.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'ghead'; el.dataset.gid = g.id;
+      el.innerHTML = CHEV + '<span class="gname"></span><span class="gpin">📌</span><span class="gdot"></span><span class="gcnt"></span>';
+      if (g.id === UNG) {
+        el.classList.add('ungrouped');
+        el.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); api.send('list-menu'); };
+      } else {
+        el.draggable = true;
+        el.ondragstart = e => { if (editing || editingG) return e.preventDefault(); dragG = g.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', g.id); };
+        el.ondragend = endDrag;
+        el.onclick = () => { if (editingG !== g.id) api.send('group', { op: 'collapse', id: g.id }); };
+        el.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); api.send('group-menu', g.id); };
+        el.querySelector('.gname').ondblclick = e => { e.stopPropagation(); startGroupEdit(g.id); };
+      }
+      gnodes.set(g.id, el);
+    }
+    const folded = !!g.collapsed, live = accs.filter(a => !a.flag && a.task);
+    el.classList.toggle('folded', folded);
+    el.querySelector('.gname').textContent = g.name;
+    el.querySelector('.gpin').style.display = g.pinned ? '' : 'none';
+    el.querySelector('.gcnt').textContent = folded ? String(accs.length) : '';
+    // 折叠时把组里账号的状态汇总成一个点：需要输入 > 进行中 > 完成未读
+    const b = !folded ? '' : accs.some(a => a.approval > 0) || live.some(a => a.task.badge === 'input') ? 'input' : live.some(a => a.task.running || a.task.badge === 'run') ? 'run' : live.some(a => a.task.badge === 'done') ? 'done' : '';
+    const dot = el.querySelector('.gdot'); dot.className = 'gdot' + (b ? ' ' + b : ''); dot.title = b ? BADGE_TIP[b] : '';
+    el.classList.toggle('has-active', folded && accs.some(a => a.id === s.current));
+    el.title = g.id === UNG ? `未分组 · ${accs.length} 个账号 · 右键：新建组、隐藏不可用账号`
+      : `${g.name}${g.pinned ? ' · 置顶' : ''} · ${accs.length} 个账号${b ? ' · ' + BADGE_TIP[b] : ''}\n点击${folded ? '展开' : '折叠'} · 双击改名 · 拖动排序 · 右键：改名、置顶、删除组`;
+    return el;
+  }
+
+  function updateNode(el, a, s) {
+    const i = a.index;
+    el.dataset.gid = a.groupId || '';
+    el.classList.toggle('active', s.current === a.id);
+    const tk = a.task;
+    el.title = `${a.name} · ${a.pinned ? '常驻 · ' : ''}${a.alive ? '运行中' : '休眠中'}${i < 9 ? ` · Ctrl+${i + 1}` : ''}` +
+      (tk && tk.text && !a.flag ? `\n任务：${tk.text}` : '') + `\n双击名字改名 · 双击头像换头像 · 拖动排序 · 右键更多`;
+    el.classList.toggle('running', !!(tk && tk.running));
+    el.classList.toggle('pinned', !!a.pinned);
+    // 有等你批准的电脑 MCP 请求（批准卡片）时，用「需要你输入」的橙色标记
+    const ts = el.querySelector('.ts'), b = a.approval > 0 ? 'input' : !a.flag && tk && tk.badge && BADGE[tk.badge] ? tk.badge : ''; // 不可用的账号不显示状态
+    const tip = a.approval > 0 ? `${a.approval} 个请求等你批准` : b ? BADGE_TIP[b] : '';
+    if (ts.dataset.b !== b || ts.title !== tip) { ts.dataset.b = b; ts.className = 'ts tr' + (b ? ' ' + b : ''); ts.innerHTML = b ? BADGE[b] : ''; ts.title = tip; }
+    const av = el.querySelector('.av');
+    av.classList.toggle('ph', !a.avatar);
+    av.style.backgroundImage = a.avatar ? `url("${a.avatar}")` : '';
+    el.querySelector('.ini').textContent = a.avatar ? '' : ([...a.name][0] || '?');
+    el.querySelector('.dot').classList.toggle('alive', a.alive);
+    el.querySelector('.name').textContent = a.name;
+    el.dataset.tu = String(a.trustUntil || 0); trustTag(el);
+    el.querySelector('.kbd').textContent = (a.pinned ? '📌 ' : '') + (i < 9 ? `⌃${i + 1}` : '');
+    const q = a.quota, flag = a.flag;
+    el.classList.toggle('flagged', !!flag);
+    el.querySelector('.q').style.display = q && !flag ? '' : 'none';
+    const meta = el.querySelector('.meta');
+    meta.textContent = flag ? '⚠ 不可用 · ' + flag : q ? '' : '打开一次即可读取额度';
+    meta.style.display = q && !flag ? 'none' : '';
+    meta.classList.toggle('bad', !!flag);
+    const ring = el.querySelector('.ring');
+    if (q && !flag) {
+      const poolOut = q.poolLimit && q.poolUsed >= q.poolLimit;
+      const eff = Math.max(0, Math.min(q.dailyLimit - q.dailyUsed, q.poolLimit ? q.poolLimit - q.poolUsed : Infinity));
+      const ld = q.dailyLimit ? Math.min(100, eff / q.dailyLimit * 100) : 0, lp = pctLeft(q.poolUsed, q.poolLimit);
+      const bd = el.querySelector('.bd'), bp = el.querySelector('.bp');
+      bd.style.width = ld + '%'; bd.style.background = color(ld);
+      bp.style.width = lp + '%'; bp.style.background = color(lp);
+      const pd = el.querySelector('.pd');
+      pd.textContent = poolOut ? '限额' : Math.round(ld) + '%';
+      pd.style.color = poolOut || ld <= 0 ? 'var(--bad)' : '';
+      el.querySelector('.pp').textContent = Math.round(lp) + '%';
+      ring.style.border = `2px solid ${color(ld)}`; ring.style.opacity = '.9';
+    } else { ring.style.border = flag ? '2px solid var(--bad)' : '0'; }
+  }
+
+  function startEdit(id) {
+    const el = nodes.get(id);
+    if (!el || editing) return;
+    editing = id;
+    const name = el.querySelector('.name');
+    const inp = document.createElement('input');
+    inp.value = name.textContent;
+    name.replaceWith(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    const finish = save => {
+      if (done) return; done = true;
+      inp.replaceWith(name);
+      if (save && inp.value.trim()) { name.textContent = inp.value.trim(); api.send('rename', { id, name: inp.value }); }
+      editing = null;
+      if (pending) { const p = pending; pending = null; render(p); }
+    };
+    inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
+    inp.onblur = () => finish(true);
+    inp.onclick = e => e.stopPropagation();
+  }
+
+  function startGroupEdit(gid) {
+    const el = gnodes.get(gid);
+    if (!el || editing || editingG) return;
+    editingG = gid; el.draggable = false;
+    const name = el.querySelector('.gname'), inp = document.createElement('input');
+    inp.value = name.textContent; inp.maxLength = 20;
+    name.replaceWith(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    const finish = save => {
+      if (done) return; done = true;
+      inp.replaceWith(name); el.draggable = true;
+      const v = inp.value.trim();
+      if (save && v && v !== name.textContent) { name.textContent = v; api.send('group', { op: 'rename', id: gid, name: v }); }
+      editingG = null;
+      if (pending) { const p = pending; pending = null; render(p); }
+    };
+    inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
+    inp.onblur = () => finish(true);
+    inp.onclick = e => e.stopPropagation(); inp.ondblclick = e => e.stopPropagation();
+  }
+
+  // 任务栏图标角标（Windows 叠加图标，显示在图标右下角）：有需要输入的就显示「需要输入」符号，否则显示完成未读的任务数
+  function taskbarOverlay(accs) {
+    let input = 0, done = 0;
+    for (const a of accs) if (!a.flag && a.task) { input += a.task.input || 0; done += a.task.done || 0; }
+    const key = input ? 'input' : done ? 'done' + done : '';
+    if (key === taskbarOverlay.last) return; taskbarOverlay.last = key;
+    if (!key) return api.send('taskbar-overlay', { key: '' });
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d');
+    if (input) {
+      g.fillStyle = '#E8663A'; g.beginPath(); g.arc(16, 16, 16, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 2.8; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(16, 7.8); g.lineTo(24, 21.3); g.lineTo(8, 21.3); g.closePath(); g.stroke();
+    } else {
+      const t = done > 99 ? '99+' : String(done);
+      g.fillStyle = '#E5484D'; g.beginPath(); g.arc(16, 16, 16, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `bold ${t.length > 2 ? 13 : t.length > 1 ? 17 : 21}px "Segoe UI", Arial, sans-serif`;
+      g.fillText(t, 16, 17);
+    }
+    api.send('taskbar-overlay', { key, png: c.toDataURL('image/png'), desc: input ? `${input} 个任务需要你输入` : `${done} 个任务已完成` });
+  }
+  api.on('state', render);
+  api.on('edit', id => { if (document.body.classList.contains('mini')) api.send('toggle-sidebar'); setTimeout(() => startEdit(id), 50); });
+  api.on('edit-group', gid => { if (document.body.classList.contains('mini')) api.send('toggle-sidebar'); setTimeout(() => startGroupEdit(gid), 50); });
+  api.send('ready');
+</script>
+</body></html>

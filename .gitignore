@@ -1,0 +1,20 @@
+node_modules/
+pc/dist/
+pc/qa-output/
+.DS_Store
+.env
+.env.*
+*.log
+# Android 签名证书绝不入库（正式发布请在 GitHub Actions Secrets 中配置）
+android/keystore/
+*.p12
+*.jks
+*.keystore
+# HarkMCP 的密钥和日志在 %APPDATA%\HarkTabs\HarkMCP，绝不进仓库
+pc/HarkMCP/config.json
+pc/HarkMCP/logs/
+pc/HarkMCP/__pycache__/
+pc/hark-mcp/config.json
+pc/hark-mcp/logs/
+pc/hark-mcp/__pycache__/
+__pycache__/

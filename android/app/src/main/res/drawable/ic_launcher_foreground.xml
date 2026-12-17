@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 三张叠起来的标签页 + H -->
+    <path android:fillColor="#3A3470" android:pathData="M30,36h40a6,6 0,0 1,6 6v28a6,6 0,0 1,-6 6h-40a6,6 0,0 1,-6 -6v-28a6,6 0,0 1,6 -6z" />
+    <path android:fillColor="#5B4FC4" android:pathData="M34,32h40a6,6 0,0 1,6 6v28a6,6 0,0 1,-6 6h-40a6,6 0,0 1,-6 -6v-28a6,6 0,0 1,6 -6z" />
+    <path android:fillColor="#8B7CFF" android:pathData="M38,28h34a6,6 0,0 1,6 6v28a6,6 0,0 1,-6 6h-34a6,6 0,0 1,-6 -6v-28a6,6 0,0 1,6 -6z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M45,36h5v9h10v-9h5v24h-5v-10h-10v10h-5z" />
+</vector>

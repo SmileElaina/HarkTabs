@@ -1,0 +1,81 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; }
+  body { background:var(--bg); color:var(--txt); font-size:13.5px; padding:18px 20px 16px; display:flex; flex-direction:column; gap:10px; user-select:none; }
+  #label { font-weight:600; }
+  #hint { color:var(--sub); font-size:12px; line-height:1.55; user-select:text; }
+  #hint:empty { display:none; }
+  input, textarea { width:100%; font:inherit; background:var(--inset); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 10px; outline:none; }
+  input:focus, textarea:focus { border-color:var(--acc); }
+  textarea { flex:1; resize:none; font-family:Consolas,"Cascadia Mono",monospace; font-size:12px; word-break:break-all; }
+  textarea.secret { -webkit-text-security:disc; }
+  .row { display:flex; gap:8px; justify-content:flex-end; align-items:center; }
+  .row label { flex:1; color:var(--sub); font-size:12px; display:flex; gap:6px; align-items:center; }
+  button { font:inherit; border:0; border-radius:8px; padding:7px 16px; cursor:pointer; background:var(--hover); color:var(--txt); }
+  button.pri { background:var(--acc); color:#fff; }
+  button:hover { filter:brightness(1.1); }
+  .chk { display:flex; gap:10px; align-items:flex-start; padding:7px 4px; border-radius:8px; cursor:pointer; }
+  .chk:hover { background:var(--hover); }
+  .chk input { width:auto; margin-top:3px; }
+  .chk small { display:block; color:var(--sub); font-size:11.5px; margin-top:2px; }
+  .chk.off { opacity:.45; cursor:default; }
+</style></head>
+<body>
+  <div id="label"></div>
+  <div id="hint"></div>
+  <div id="box"></div>
+  <div class="row"><label id="showwrap" style="display:none"><input type="checkbox" id="show" style="width:auto"> 显示内容</label>
+    <button id="cancel">取消</button><button class="pri" id="ok">确定</button></div>
+<script>
+  window.onerror = (m, s, l) => api.send('log', `prompt: ${m} @${l}`);
+  let field;
+  const done = v => api.send('prompt-done', v);
+  document.getElementById('cancel').onclick = () => done(null);
+  let checks = null;
+  const picked = () => [...document.querySelectorAll('#box input[type=checkbox]:checked:not(:disabled)')].map(i => i.value);
+  document.getElementById('ok').onclick = () => done(checks ? picked() : field ? field.value : null);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') done(null);
+    if (checks) { if (e.key === 'Enter') { e.preventDefault(); done(picked()); } return; }
+    if (e.key === 'Enter' && (field.tagName === 'INPUT' || e.ctrlKey)) { e.preventDefault(); done(field.value); }
+  });
+  api.invoke('prompt-init').then(o => {
+    if (!o) return done(null);
+    applyLook(o);
+    document.title = o.title || 'HarkTabs';
+    document.getElementById('label').textContent = o.label;
+    document.getElementById('hint').textContent = o.hint;
+    document.getElementById('ok').textContent = o.ok || '确定';
+    if (Array.isArray(o.checks)) {
+      checks = o.checks;
+      const box = document.getElementById('box');
+      for (const c of checks) {
+        const l = document.createElement('label'); l.className = 'chk' + (c.disabled ? ' off' : '');
+        const i = document.createElement('input'); i.type = 'checkbox'; i.value = c.key; i.checked = !!c.checked && !c.disabled; i.disabled = !!c.disabled;
+        const t = document.createElement('div'); t.textContent = c.label;
+        if (c.hint) { const sm = document.createElement('small'); sm.textContent = c.hint; t.appendChild(sm); }
+        l.append(i, t); box.appendChild(l);
+      }
+      document.getElementById('ok').focus();
+      return;
+    }
+    field = document.createElement(o.multiline ? 'textarea' : 'input');
+    field.spellcheck = false; field.autocomplete = 'off';
+    if (o.max) field.maxLength = o.max;
+    field.value = o.value || '';
+    if (o.multiline) { document.body.style.height = '100%'; document.getElementById('box').style.cssText = 'flex:1;display:flex'; }
+    if (o.secret) {
+      if (o.multiline) field.classList.add('secret'); else field.type = 'password';
+      const sw = document.getElementById('showwrap'); sw.style.display = '';
+      document.getElementById('show').onchange = e => { if (o.multiline) field.classList.toggle('secret', !e.target.checked); else field.type = e.target.checked ? 'text' : 'password'; };
+    }
+    document.getElementById('box').appendChild(field);
+    field.focus(); if (!o.multiline) field.select();
+  });
+</script>
+</body></html>

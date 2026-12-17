@@ -1,0 +1,40 @@
+<!doctype html>
+<html data-nowall><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; }
+  body { background:var(--title); color:var(--sub); font-size:12.5px; display:flex; align-items:center; gap:9px; padding:0 150px 0 12px;
+         -webkit-app-region:drag; user-select:none; overflow:hidden; }
+  .ic { width:16px; height:16px; border-radius:4px; background:url(icon.png) center/cover; flex:none; }
+  b { color:var(--txt2); font-weight:600; }
+  .sep { opacity:.5; }
+  #t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* GitHub 页面：当前 GitHub 账号，点一下切换 / 添加 */
+  #gh { display:none; -webkit-app-region:no-drag; cursor:pointer; padding:2px 9px; border-radius:7px; background:var(--hover); color:var(--txt2); white-space:nowrap; }
+  #gh.on { display:inline-block; } #gh:hover { background:var(--active); color:var(--txt); }
+</style></head>
+<body><span class="ic"></span><b>HarkTabs</b><span class="sep">·</span><span id="t"></span><span id="gh" title="切换 / 添加 / 休眠"></span>
+<script>
+  const gh = document.getElementById('gh');
+  let chipMenu = 'gh-menu';
+  gh.onclick = () => api.send(chipMenu);
+  api.on('state', s => {
+    applyLook(s); document.title = s.title;
+    document.querySelector('body > b').textContent = s.appLabel || (s.preview ? 'HarkTabs 预览版' : 'HarkTabs');
+    // GitHub / 邮箱页面：标题栏显示当前账号 / 邮箱，点一下切换、添加、休眠
+    // GitHub 区域：账号切换交给内容区上方的 GitHub 标签栏，这里只显示「GitHub · 控制台 / 账号名」
+    const cur = null;
+    const mcur = s.mailOn && s.mail ? s.mail.accounts.find(m => m.id === s.mail.current) : null;
+    document.getElementById('t').textContent = mcur ? '邮箱' : s.title;
+    gh.classList.toggle('on', !!(cur || mcur));
+    if (cur) { chipMenu = 'gh-menu'; gh.title = '切换 / 添加 / 休眠 GitHub 账号';
+      gh.textContent = cur.name + (s.gh.accounts.length > 1 ? ` (${s.gh.accounts.indexOf(cur) + 1}/${s.gh.accounts.length})` : '') + ' ▾'; }
+    else if (mcur) { chipMenu = 'mail-menu'; gh.title = '切换 / 添加 / 休眠邮箱';
+      gh.textContent = mcur.name + (mcur.unread ? ` · ${mcur.unread} 未读` : '') + (s.mail.accounts.length > 1 ? ` (${s.mail.accounts.indexOf(mcur) + 1}/${s.mail.accounts.length})` : '') + ' ▾'; }
+  });
+  api.send('ready');
+</script>
+</body></html>

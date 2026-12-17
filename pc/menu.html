@@ -1,0 +1,171 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<style>
+  /* HarkTabs 弹出菜单：代替 Menu.popup。窗口透明无边框，只比菜单（含展开的二级菜单）大一圈阴影边；
+     各级菜单都是这个窗口里绝对定位的面板，位置由下面的脚本按屏幕工作区算好。不铺壁纸、没有动画。 */
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:100%; height:100%; background:transparent !important; overflow:hidden; }
+  body { font-size:13px; color:var(--txt); user-select:none; cursor:default; }
+  .pnl { position:absolute; left:0; top:0; width:max-content; min-width:170px; max-width:420px; padding:4px; background:var(--card);
+    border:1px solid var(--line); border-radius:10px; box-shadow:0 4px 14px rgba(0,0,0,.3); overflow-y:auto; }
+  html.light .pnl { box-shadow:0 4px 14px rgba(30,30,60,.15); }
+  .pnl.hide { display:none; }
+  .pnl.measure { visibility:hidden; display:block; }
+  .it { display:flex; align-items:center; gap:6px; height:28px; padding:0 10px 0 4px; border-radius:6px; white-space:nowrap; }
+  .it .ck { width:18px; text-align:center; color:var(--acc); flex:none; font-size:12px; }
+  .it .lb { flex:1; overflow:hidden; text-overflow:ellipsis; }
+  .it .ar { color:var(--sub); padding-left:14px; flex:none; }
+  .it.sel { background:var(--hover); }
+  .it.open { background:var(--active); }
+  .it.off { color:var(--off); }
+  .it.off .ck { color:var(--off); }
+  .sep { height:1px; margin:4px 8px; background:var(--line); }
+  /* ✦ 特效风格：静态描边 */
+  html[data-fx=star][data-mode=night] .pnl { border-color:rgba(160,175,255,.35); box-shadow:0 4px 14px rgba(80,100,220,.3); }
+  html[data-fx=star][data-mode=day] .pnl { border-color:color-mix(in srgb, var(--acc) 35%, transparent); }
+  html[data-fx=aurora][data-mode=night] .pnl { border-color:rgba(63,230,166,.45); }
+  html[data-fx=aurora][data-mode=day] .pnl { border-color:rgba(17,160,122,.4); }
+  html[data-fx=fubuki] .pnl { border-top:2px solid color-mix(in srgb, var(--acc) 55%, transparent); }
+  html[data-fx=fubuki] .it.sel { box-shadow:inset 3px 0 0 var(--acc); }
+  html[data-fx=witch] .pnl { border:1px dashed var(--dash); border-radius:6px; }
+  html[data-fx=glass] .pnl { border-radius:14px; box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 4px 14px rgba(40,50,90,.15); }
+  html[data-fx=glass][data-mode=night] .pnl { box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 4px 14px rgba(0,0,0,.35); }
+  html[data-fx=neon][data-mode=night] .pnl { border-color:#ff3ea5; border-radius:4px; box-shadow:0 0 8px rgba(255,62,165,.5); }
+  html[data-fx=neon][data-mode=day] .pnl { border:2px solid #1b1730; border-radius:4px; box-shadow:3px 3px 0 #ff2e93; }
+  html[data-fx=neon] .it { border-radius:3px; }
+  html[data-fx=abyss] .pnl { border-radius:16px; box-shadow:0 0 0 1px color-mix(in srgb, var(--acc) 30%, transparent),0 10px 28px color-mix(in srgb, var(--acc) 16%, transparent); }
+  html[data-fx=pixel][data-mode=day] .pnl { border:2px solid #2f5a24; border-radius:2px; box-shadow:3px 3px 0 rgba(47,90,36,.3); }
+  html[data-fx=pixel][data-mode=night] .pnl { border-color:#ffc861; border-radius:2px; box-shadow:0 0 8px rgba(255,200,97,.4); }
+  html[data-fx=pixel] .it { border-radius:2px; }
+</style></head>
+<body>
+<script>
+  try { document.fonts.load('14px sans-serif'); } catch {}
+  window.onerror = (m, s, l) => api.send('log', `menu: ${m} @${l}`);
+  const M = 8;          // 面板四周留给阴影的透明边
+  const GAP = 2;        // 二级菜单和上一级的水平间距（负数 = 叠一点）
+  let closed = false;
+  const close = () => { if (!closed) { closed = true; api.send('menu-close'); } };
+  const pick = id => { if (!closed) { closed = true; api.send('menu-pick', id); } };
+
+  // 一级 / 二级……菜单面板：{ list, el, rows, sel, rect, depth, parent }
+  const panels = [];
+  let chain = [];       // 当前展开的面板链，chain[0] 是根菜单
+  const enabledRow = it => it && !it.sep && it.enabled;
+
+  function build(list, depth) {
+    const el = document.createElement('div'); el.className = 'pnl measure';
+    const pn = { list, el, rows: [], sel: -1, depth, subs: {} };
+    list.forEach((it, i) => {
+      if (it.sep) { const s = document.createElement('div'); s.className = 'sep'; el.appendChild(s); pn.rows.push(s); return; }
+      const r = document.createElement('div'); r.className = 'it' + (it.enabled ? '' : ' off');
+      const ck = document.createElement('span'); ck.className = 'ck';
+      if (it.checked && (it.type === 'checkbox' || it.type === 'radio')) { ck.textContent = it.type === 'radio' ? '●' : '✓'; if (it.type === 'radio') ck.style.fontSize = '8px'; }
+      const lb = document.createElement('span'); lb.className = 'lb'; lb.textContent = it.label;
+      r.append(ck, lb);
+      if (it.sub) { const ar = document.createElement('span'); ar.className = 'ar'; ar.textContent = '›'; r.appendChild(ar); }
+      r.addEventListener('mouseenter', () => { if (it.enabled) hover(pn, i, true); else { closeAfter(pn); setSel(pn, -1); } });
+      r.addEventListener('click', e => { e.stopPropagation(); activate(pn, i); });
+      el.appendChild(r); pn.rows.push(r);
+    });
+    document.body.appendChild(el);
+    const b = el.getBoundingClientRect();
+    pn.w = Math.ceil(b.width); pn.h = Math.ceil(b.height);
+    panels.push(pn);
+    list.forEach((it, i) => { if (it.sub && it.sub.length) { const c = build(it.sub, depth + 1); c.parent = pn; c.parentRow = i; pn.subs[i] = c; } });
+    return pn;
+  }
+
+  // 按屏幕工作区（DIP 坐标）给每个面板算好位置：放不下就向左 / 向上翻，再夹进工作区
+  function place(pn, x, y, dir, wa) {
+    const R = wa.x + wa.width - M, B = wa.y + wa.height - M, L = wa.x + M, T = wa.y + M;
+    if (pn.h > B - T) { pn.h = B - T; pn.el.style.maxHeight = pn.h + 'px'; }
+    pn.rect = { x: Math.max(L, Math.min(x, R - pn.w)), y: Math.max(T, Math.min(y, B - pn.h)), w: pn.w, h: pn.h };
+    for (const [i, c] of Object.entries(pn.subs)) {
+      const rowTop = pn.rows[i].offsetTop - 4; // 二级菜单第一项和父项对齐
+      let d = dir, cx = d > 0 ? pn.rect.x + pn.w + GAP : pn.rect.x - GAP - c.w;
+      if (d > 0 && cx + c.w > R) { d = -1; cx = pn.rect.x - GAP - c.w; }
+      else if (d < 0 && cx < L) { d = 1; cx = pn.rect.x + pn.w + GAP; }
+      place(c, cx, pn.rect.y + rowTop, d, wa);
+    }
+  }
+
+  function setSel(pn, i) {
+    if (pn.sel >= 0 && pn.rows[pn.sel]) pn.rows[pn.sel].classList.remove('sel');
+    pn.sel = i;
+    if (i >= 0 && pn.rows[i]) { pn.rows[i].classList.add('sel'); pn.rows[i].scrollIntoView({ block: 'nearest' }); }
+  }
+  // 关掉 pn 之后更深的各级
+  function closeAfter(pn) {
+    const k = chain.indexOf(pn);
+    for (const c of chain.splice(k + 1)) { c.el.classList.add('hide'); setSel(c, -1); if (c.parent) c.parent.rows[c.parentRow].classList.remove('open'); }
+  }
+  function openSub(pn, i) {
+    const c = pn.subs[i]; if (!c) return null;
+    closeAfter(pn);
+    c.el.classList.remove('hide'); pn.rows[i].classList.add('open'); chain.push(c);
+    return c;
+  }
+  let hoverTimer = 0;
+  function hover(pn, i, mouse) {
+    setSel(pn, i);
+    clearTimeout(hoverTimer);
+    // 鼠标移过有子菜单的项时稍等一下再展开，斜着移向子菜单时不会被中间的项打断
+    if (pn.list[i].sub) hoverTimer = setTimeout(() => openSub(pn, i), mouse ? 120 : 0);
+    else hoverTimer = setTimeout(() => closeAfter(pn), mouse ? 120 : 0);
+  }
+  function activate(pn, i) {
+    const it = pn.list[i];
+    if (!enabledRow(it)) return;
+    if (it.sub) { const c = openSub(pn, i); if (c) setSel(c, c.list.findIndex(enabledRow)); return; }
+    pick(it.id);
+  }
+  function step(pn, d) {
+    const n = pn.list.length; let i = pn.sel < 0 ? (d > 0 ? -1 : 0) : pn.sel;
+    for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (enabledRow(pn.list[i])) return setSel(pn, i); }
+  }
+
+  document.addEventListener('keydown', e => {
+    const pn = chain[chain.length - 1]; if (!pn) return;
+    if (e.key === 'Escape') { e.preventDefault(); if (chain.length > 1) { const p = pn.parent; closeAfter(p); } else close(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); step(pn, 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); step(pn, -1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); if (pn.sel >= 0 && pn.list[pn.sel].sub) activate(pn, pn.sel); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (chain.length > 1) closeAfter(pn.parent); }
+    else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (pn.sel >= 0) activate(pn, pn.sel); }
+  });
+  // 点到面板外（窗口的透明边）= 点外面，关闭
+  document.addEventListener('mousedown', e => { if (!e.target.closest || !e.target.closest('.pnl')) close(); });
+  document.addEventListener('contextmenu', e => e.preventDefault());
+
+  // 主进程会预先开好一个隐藏的菜单窗口（spare）：它先等着，右键时直接收到菜单内容，省掉建窗口和加载页面的时间
+  api.invoke('menu-init').then(o => { if (o && o.spare) api.on('menu-open', start); else start(o); });
+  async function start(o) {
+    if (!o || !Array.isArray(o.items) || !o.items.length) return close();
+    applyLook(o);
+    document.documentElement.classList.toggle('light', !o.palette.dark);
+    try { await document.fonts.ready; } catch {}
+    const root = build(o.items, 0);
+    const wa = o.workArea, cx = o.point.x, cy = o.point.y;
+    // 根菜单：默认在鼠标右下方；右边放不下放左边，下面放不下放上面（和 Windows 原生菜单一样）
+    let x = cx + 1, y = cy + 1, dir = 1;
+    if (x + root.w > wa.x + wa.width - M) { x = cx - root.w - 1; dir = -1; }
+    if (y + root.h > wa.y + wa.height - M) y = cy - root.h - 1;
+    place(root, x, y, dir, wa);
+    // 窗口 = 所有面板（含没展开的子菜单）的外接矩形 + 阴影边，再夹进工作区
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of panels) { x0 = Math.min(x0, p.rect.x); y0 = Math.min(y0, p.rect.y); x1 = Math.max(x1, p.rect.x + p.rect.w); y1 = Math.max(y1, p.rect.y + p.rect.h); }
+    x0 = Math.max(wa.x, Math.floor(x0 - M)); y0 = Math.max(wa.y, Math.floor(y0 - M));
+    x1 = Math.min(wa.x + wa.width, Math.ceil(x1 + M)); y1 = Math.min(wa.y + wa.height, Math.ceil(y1 + M));
+    for (const p of panels) {
+      p.el.style.left = (p.rect.x - x0) + 'px'; p.el.style.top = (p.rect.y - y0) + 'px';
+      p.el.classList.remove('measure'); if (p !== root) p.el.classList.add('hide');
+    }
+    chain = [root];
+    api.send('menu-ready', { x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+  }
+</script>
+</body></html>

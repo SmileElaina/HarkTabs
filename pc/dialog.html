@@ -1,0 +1,116 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<link rel="stylesheet" href="theme.css">
+<script src="look.js"></script>
+<style>
+  /* HarkTabs 消息框：代替系统 showMessageBox。窗口本身透明无边框，四周 10px 透明边用来画阴影，卡片圆角。
+     性能：不铺壁纸、没有动画，特效风格只换静态描边 / 阴影。 */
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; background:transparent !important; overflow:hidden; }
+  body { padding:10px; font-size:13.5px; color:var(--txt); user-select:none; }
+  .card { display:flex; flex-direction:column; max-height:100%; background:var(--card); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 6px 18px rgba(0,0,0,.28); overflow:hidden; }
+  html.light .card { box-shadow:0 6px 18px rgba(30,30,60,.16); }
+  .card.measure { max-height:none; } /* 测量自然高度时不受当前窗口高度限制 */
+  .head { display:flex; align-items:center; gap:8px; height:34px; padding:0 6px 0 14px; background:var(--title); -webkit-app-region:drag; flex:none; }
+  .head .ttl { flex:1; font-size:12px; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .head .x { -webkit-app-region:no-drag; width:28px; height:24px; border:0; border-radius:6px; background:transparent; color:var(--sub); font:inherit; font-size:15px; line-height:1; cursor:pointer; }
+  .head .x:hover { background:var(--bad); color:#fff; }
+  .body { display:flex; gap:12px; padding:16px 18px 6px; min-height:0; overflow:auto; }
+  .ic { flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:14px; color:#fff; background:var(--acc); margin-top:1px; }
+  .ic.warning { background:var(--warn); } .ic.error { background:var(--bad); } .ic.none { display:none; }
+  .txt { flex:1; min-width:0; }
+  .msg { font-weight:600; font-size:14px; line-height:1.5; white-space:pre-wrap; word-break:break-word; user-select:text; font-family:var(--fonthead); }
+  .det { margin-top:6px; color:var(--txt2); font-size:12.5px; line-height:1.6; white-space:pre-wrap; word-break:break-word; user-select:text; }
+  .det:empty { display:none; }
+  .foot { display:flex; align-items:center; gap:8px; padding:12px 18px 14px; flex:none; }
+  .cb { flex:1; display:flex; align-items:center; gap:6px; color:var(--sub); font-size:12px; cursor:pointer; min-width:0; }
+  .cb input { accent-color:var(--acc); }
+  .btns { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; } /* Windows 习惯：按钮靠右，顺序和 buttons 数组一致 */
+  .btns button { font:inherit; min-width:76px; padding:6px 14px; border-radius:8px; border:1px solid var(--btnline); background:var(--btn); color:var(--txt); cursor:pointer; }
+  .btns button:hover { background:var(--btnh); }
+  .btns button.pri { background:var(--acc); border-color:var(--acc); color:var(--onacc); }
+  .btns button.pri:hover { filter:brightness(1.08); }
+  .btns button:focus-visible, .head .x:focus-visible { outline:2px solid color-mix(in srgb, var(--acc) 60%, transparent); outline-offset:1px; }
+  /* ✦ 特效风格：只加静态描边 / 阴影 / 标题小符号 */
+  html[data-fx=star][data-mode=night] .card { border-color:rgba(160,175,255,.35); box-shadow:0 0 0 1px rgba(160,175,255,.12),0 6px 18px rgba(80,100,220,.3); }
+  html[data-fx=star][data-mode=day] .card { border-color:color-mix(in srgb, var(--acc) 35%, transparent); }
+  html[data-fx=star] .ttl::before { content:"✦ "; color:var(--acc); }
+  html[data-fx=aurora][data-mode=night] .card { border-color:rgba(63,230,166,.45); box-shadow:0 -3px 14px -6px rgba(63,230,166,.45),0 6px 16px -6px rgba(155,123,255,.4); }
+  html[data-fx=aurora][data-mode=day] .card { border-color:rgba(17,160,122,.4); }
+  html[data-fx=fubuki] .card { border-top:2px solid color-mix(in srgb, var(--acc) 55%, transparent); }
+  html[data-fx=fubuki] .ttl::before { content:"❀ "; color:var(--acc); }
+  html[data-fx=witch] .card { border:1px dashed var(--dash); border-radius:8px; }
+  html[data-fx=witch] .ttl::before { content:"✧ "; color:#c9a24a; }
+  html[data-fx=glass] .card { border-radius:16px; box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 6px 18px rgba(40,50,90,.16); }
+  html[data-fx=glass][data-mode=night] .card { box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 6px 18px rgba(0,0,0,.35); }
+  html[data-fx=neon][data-mode=night] .card { border-color:#ff3ea5; border-radius:6px; box-shadow:0 0 8px rgba(255,62,165,.5); }
+  html[data-fx=neon][data-mode=day] .card { border:2px solid #1b1730; border-radius:6px; box-shadow:4px 4px 0 #ff2e93; }
+  html[data-fx=abyss] .card { border-radius:18px; box-shadow:0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent),0 10px 30px color-mix(in srgb, var(--acc) 18%, transparent); }
+  html[data-fx=pixel][data-mode=day] .card { border:2px solid #2f5a24; border-radius:2px; box-shadow:3px 3px 0 rgba(47,90,36,.3); }
+  html[data-fx=pixel][data-mode=night] .card { border-color:#ffc861; border-radius:2px; box-shadow:0 0 10px rgba(255,200,97,.4); }
+</style></head>
+<body>
+  <div class="card measure" id="card">
+    <div class="head"><span class="ttl" id="ttl">HarkTabs</span><button class="x" id="x" tabindex="-1" title="关闭">✕</button></div>
+    <div class="body"><div class="ic none" id="ic"></div><div class="txt"><div class="msg" id="msg"></div><div class="det" id="det"></div></div></div>
+    <div class="foot"><label class="cb" id="cbw" style="display:none"><input type="checkbox" id="cb"><span id="cbl"></span></label><div class="btns" id="btns"></div></div>
+  </div>
+<script>
+  window.onerror = (m, s, l) => api.send('log', `dialog: ${m} @${l}`);
+  let o = null, sent = false;
+  // 回传按下的按钮序号和复选框状态；只发一次
+  const done = i => { if (sent || !o) return; sent = true; api.send('box-done', { response: i, checkboxChecked: document.getElementById('cb').checked }); };
+  document.getElementById('x').onclick = () => done(o ? o.cancelId : 0);
+  document.addEventListener('keydown', e => {
+    if (!o) return;
+    if (e.key === 'Escape') { e.preventDefault(); done(o.cancelId); return; }
+    if (e.key === 'Enter' && !e.repeat) { // 按住回车的连发不算，防止上一个操作的回车误点
+      e.preventDefault();
+      const f = document.activeElement;
+      if (f && f.dataset && f.dataset.i !== undefined) done(+f.dataset.i); // 焦点在某个按钮上（Tab 切过去）就按那个
+      else if (o.defaultId >= 0) done(o.defaultId);
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { // 左右键在按钮之间移动焦点
+      const bs = [...document.querySelectorAll('#btns button')], k = bs.indexOf(document.activeElement);
+      if (k >= 0) { e.preventDefault(); bs[(k + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length].focus(); }
+    }
+  });
+  const ICON = { info: 'i', question: '?', warning: '!', error: '✕' };
+  api.invoke('box-init').then(async x => {
+    if (!x) return api.send('box-done', null);
+    o = x;
+    applyLook(o);
+    document.documentElement.classList.toggle('light', !o.palette.dark);
+    document.title = o.title || 'HarkTabs';
+    document.getElementById('ttl').textContent = o.title || 'HarkTabs';
+    document.getElementById('msg').textContent = o.message || '';
+    document.getElementById('det').textContent = o.detail || '';
+    const ic = document.getElementById('ic');
+    if (ICON[o.type]) { ic.className = 'ic ' + o.type; ic.textContent = ICON[o.type]; }
+    if (o.checkboxLabel) {
+      document.getElementById('cbw').style.display = '';
+      document.getElementById('cbl').textContent = o.checkboxLabel;
+      document.getElementById('cb').checked = !!o.checkboxChecked;
+    }
+    const box = document.getElementById('btns');
+    o.buttons.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.textContent = t; b.dataset.i = i;
+      if (i === o.defaultId) b.className = 'pri';
+      b.onclick = () => done(i);
+      box.appendChild(b);
+    });
+    const first = box.children[o.defaultId >= 0 ? o.defaultId : o.cancelId] || box.children[0];
+    if (first) first.focus();
+    // 等字体就绪后量自然高度，主进程据此 setContentSize 再显示（窗口四周各 10px 阴影边）
+    try { await document.fonts.ready; } catch {}
+    const card = document.getElementById('card');
+    const h = Math.ceil(card.getBoundingClientRect().height) + 20;
+    card.classList.remove('measure');
+    api.send('box-size', h);
+  });
+</script>
+</body></html>
